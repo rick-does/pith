@@ -180,3 +180,110 @@ async def api_report_html(project: str):
         raise HTTPException(404, "Project not found")
     html = generate_report_html(project)
     return HTMLResponse(content=html)
+
+
+_VIEWER_KINDS = {
+    "report": ("Scan Project", api_report_html, "-report.html"),
+    "export": ("Export Preview", api_export_html, ".html"),
+}
+
+
+def _webview_windows() -> list:
+    try:
+        import webview
+    except ImportError:
+        return []
+    return list(webview.windows)
+
+
+def _viewer_kind(kind: str) -> tuple:
+    if kind not in _VIEWER_KINDS:
+        raise HTTPException(404, "Unknown viewer")
+    return _VIEWER_KINDS[kind]
+
+
+@router.post("/api/projects/{project}/{kind}/window")
+async def api_open_viewer_window(project: str, kind: str, request: Request):
+    from urllib.parse import quote
+    from starlette.concurrency import run_in_threadpool
+    title, _, _ = _viewer_kind(kind)
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    if not _webview_windows():
+        raise HTTPException(409, "Desktop windows are not available")
+    import webview
+    url = f"{str(request.base_url).rstrip('/')}/api/projects/{quote(project)}/{kind}/viewer"
+    await run_in_threadpool(webview.create_window, f"PiTH — {title}", url, width=1100, height=850)
+    return {"status": "opened"}
+
+
+@router.get("/api/projects/{project}/{kind}/viewer")
+async def api_viewer_page(project: str, kind: str):
+    import html as _html
+    title, _, _ = _viewer_kind(kind)
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    btn = "background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:13px"
+    page = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>{_html.escape(title)}</title>
+<style>
+html, body {{ margin: 0; height: 100%; font-family: system-ui, sans-serif; }}
+body {{ display: flex; flex-direction: column; }}
+#bar {{ height: 50px; background: #1a6fa8; display: flex; align-items: center; padding: 0 24px; gap: 12px; flex-shrink: 0; }}
+#bar span.t {{ color: #fff; font-weight: 600; font-size: 15px; flex: 1; }}
+#status {{ color: #fff; font-size: 12px; opacity: 0.85; }}
+iframe {{ flex: 1; border: none; width: 100%; }}
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="t">{_html.escape(title)}</span>
+  <span id="status"></span>
+  <button id="save" style="{btn}">Save as HTML</button>
+  <button id="print" style="{btn}">Print / Save as PDF</button>
+</div>
+<iframe id="content" src="html" title="{_html.escape(title)}"></iframe>
+<script>
+const status = document.getElementById("status");
+document.getElementById("print").onclick = () => document.getElementById("content").contentWindow.print();
+document.getElementById("save").onclick = async () => {{
+  status.textContent = "";
+  try {{
+    const r = await fetch("save", {{ method: "POST" }});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || "Save failed");
+    if (d.status === "saved") status.textContent = "Saved to " + d.path;
+  }} catch (e) {{
+    status.textContent = e.message;
+  }}
+}};
+</script>
+</body>
+</html>"""
+    return HTMLResponse(content=page)
+
+
+@router.post("/api/projects/{project}/{kind}/save")
+async def api_viewer_save(project: str, kind: str):
+    from pathlib import Path
+    from starlette.concurrency import run_in_threadpool
+    _, render, suffix = _viewer_kind(kind)
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    windows = _webview_windows()
+    if not windows:
+        raise HTTPException(409, "Desktop windows are not available")
+    import webview
+    content = (await render(project)).body
+    win = webview.active_window() or windows[-1]
+    result = await run_in_threadpool(
+        win.create_file_dialog, webview.FileDialog.SAVE, save_filename=f"{project}{suffix}"
+    )
+    if not result:
+        return {"status": "cancelled"}
+    target = Path(result if isinstance(result, str) else result[0])
+    target.write_bytes(content)
+    return {"status": "saved", "path": str(target)}

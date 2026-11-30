@@ -104,6 +104,10 @@ def project_exists(project: str) -> bool:
     return get_project_meta_dir(project).exists()
 
 
+def templates_enabled(project: str) -> bool:
+    return bool(_read_project_meta(project).get("templates", True))
+
+
 def read_project_md_body(project: str) -> str:
     """Return the markdown body of .pith-project (without YAML frontmatter). Empty if missing."""
     pmd = get_project_md(project)
@@ -113,7 +117,7 @@ def read_project_md_body(project: str) -> str:
     return body
 
 
-def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template: Path | None = None, archived: bool = False) -> str:
+def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template: Path | None = None, archived: bool = False, templates: bool | None = None) -> str:
     body = body.lstrip("\n")
     meta: dict = {
         "tree_yaml": str(tree_yaml),
@@ -121,6 +125,8 @@ def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template:
     }
     if template is not None:
         meta["template"] = str(template)
+    if templates is not None:
+        meta["templates"] = bool(templates)
     if archived:
         meta["archived"] = True
     yaml_str = yaml.dump(meta, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip()
@@ -170,6 +176,7 @@ def list_projects() -> list[dict]:
             "name": entry.name,
             "title": title,
             "archived": bool(meta.get("archived", False)),
+            "templates": bool(meta.get("templates", True)),
             "markdowns_dir": str(md_dir),
             "yaml_dir": str(coll_file.parent),
             "yaml_exists": coll_file.exists(),
@@ -262,6 +269,7 @@ def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str |
                 tree_yaml=tree_file,
                 markdowns_dir=md_dir,
                 template=get_default_template_path(),
+                templates=False,
             ),
             encoding="utf-8",
         )
@@ -688,6 +696,26 @@ def _set_project_archived(name: str, archived: bool) -> None:
             markdowns_dir=Path(str(markdowns_dir_val)) if markdowns_dir_val else Path.home(),
             template=Path(str(meta["template"])) if meta.get("template") else None,
             archived=archived,
+            templates=meta.get("templates"),
+        ),
+        encoding="utf-8",
+    )
+
+
+def set_project_templates(name: str, enabled: bool) -> None:
+    pmd = get_project_md(name)
+    if not pmd.exists():
+        return
+    meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
+    template_val = meta.get("template")
+    pmd.write_text(
+        format_project_md(
+            body=body,
+            tree_yaml=get_collection_file(name),
+            markdowns_dir=get_markdowns_dir(name),
+            template=Path(str(template_val)) if template_val else None,
+            archived=bool(meta.get("archived", False)),
+            templates=enabled,
         ),
         encoding="utf-8",
     )
@@ -742,6 +770,7 @@ def update_project_paths(name: str, new_markdowns_dir: str, new_tree_yaml: str) 
             markdowns_dir=new_md,
             template=Path(str(template_val)) if template_val else None,
             archived=bool(meta.get("archived", False)),
+            templates=meta.get("templates"),
         ),
         encoding="utf-8",
     )
@@ -771,6 +800,7 @@ def rename_project(old_name: str, new_name: str) -> None:
                 markdowns_dir=Path(str(meta["markdowns_dir"])),
                 template=Path(str(template_val)) if template_val else None,
                 archived=bool(meta.get("archived", False)),
+                templates=meta.get("templates"),
             ),
             encoding="utf-8",
         )

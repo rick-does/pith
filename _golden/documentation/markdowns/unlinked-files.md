@@ -52,7 +52,7 @@ Dragging a file within the Unlinked pane, or using the ↑/↓ arrow keys with a
 
 ## Creating a new file
 
-Click **⋮** on the Unlinked chip and choose **＋ New file**. Type a filename and press Enter. The file appears in `markdowns/` and appears in the Unlinked pane, ready for you to add it to the hierarchy. If the project has a file template, the new file becomes an instance of the template.
+Click **⋮** on the Unlinked chip and choose **＋ New file**. Type a filename and press Enter. The file appears in `markdowns/` and appears in the Unlinked pane, ready for you to add it to the hierarchy. If templates are on for the project, the new file becomes an instance of the template; otherwise it contains only a `# Title` heading.
 
 You can also add existing markdown files from another directory — see [Adding files from another directory](projects.md#adding-files-from-another-directory).
 

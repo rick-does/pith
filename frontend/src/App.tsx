@@ -26,6 +26,8 @@ import {
   fetchPrefs, savePrefs,
   quickOpenYaml,
   discoverProjects,
+  setProjectTemplates,
+  openViewerWindow,
 } from "./api";
 import type { CollectionStructure, FileInfo, FileNode, ProjectInfo, EditorTab, OverlayType } from "./types";
 import type { TemplateComplianceItem, FileLinkReport, BrokenLink } from "./api";
@@ -428,6 +430,13 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleTemplates = useCallback(async (enabled: boolean) => {
+    if (!currentProject) return;
+    await setProjectTemplates(currentProject, enabled);
+    const ps = await listProjects();
+    setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+  }, [currentProject]);
+
   const handleShowLinkReport = useCallback(async () => {
     if (!currentProject) return;
     const items = await validateProjectLinks(currentProject);
@@ -439,12 +448,24 @@ export default function App() {
 
   const handleExportHtml = useCallback(() => {
     if (!currentProject) return;
-    fetch(`/api/projects/${encodeURIComponent(currentProject)}/export/html`).then(r => r.text()).then(setHtmlPreview).catch(() => {});
+    const url = `/api/projects/${encodeURIComponent(currentProject)}/export/html`;
+    if (!("pywebview" in window)) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    openViewerWindow(currentProject, "export").catch(() =>
+      fetch(url).then(r => r.text()).then(setHtmlPreview).catch(() => {}));
   }, [currentProject]);
 
   const handleReport = useCallback(() => {
     if (!currentProject) return;
-    fetch(`/api/projects/${encodeURIComponent(currentProject)}/report/html`).then(r => r.text()).then(setReportPreview).catch(() => {});
+    const url = `/api/projects/${encodeURIComponent(currentProject)}/report/html`;
+    if (!("pywebview" in window)) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    openViewerWindow(currentProject, "report").catch(() =>
+      fetch(url).then(r => r.text()).then(setReportPreview).catch(() => {}));
   }, [currentProject]);
 
   const handleUseAsTemplate = useCallback(async (name: string) => {
@@ -677,6 +698,7 @@ export default function App() {
   const overlayOpen = overlayType !== null;
   const currentMarkdownsDir = projects.find(p => p.name === currentProject)?.markdowns_dir || undefined;
   const currentYamlDir = projects.find(p => p.name === currentProject)?.yaml_dir || undefined;
+  const templatesOn = projects.find(p => p.name === currentProject)?.templates === true;
 
   if (loading) {
     return (
@@ -745,7 +767,11 @@ export default function App() {
             onCreateChild: handleCreateChildFile,
             onCopyToChild: handleCopyToChildFile,
           }}
-          indicators={{ brokenLinkMap, frontmatterIssueMap, templateIssueMap }}
+          indicators={{
+            brokenLinkMap,
+            frontmatterIssueMap: templatesOn ? frontmatterIssueMap : undefined,
+            templateIssueMap: templatesOn ? templateIssueMap : undefined,
+          }}
           chip={{
             currentProject: currentProject,
             currentProjectTitle: projects.find(p => p.name === currentProject)?.title ?? currentProject ?? "",
@@ -763,6 +789,8 @@ export default function App() {
             onOpenYaml: handleOpenYaml,
             onEditTemplate: () => setShowTemplateEditor(true),
             onCheckCompliance: handleShowCompliance,
+            templatesOn,
+            onToggleTemplates: handleToggleTemplates,
             onValidateLinks: handleShowLinkReport,
             onExportHtml: handleExportHtml,
             onReport: handleReport,
@@ -849,11 +877,11 @@ export default function App() {
               onSaved={handleFileSaved}
               onSave={async (path, content) => { if (currentProject) await saveMarkdown(currentProject, path, content); }}
               onRename={handleRenameFile}
-              onUseAsTemplate={handleUseAsTemplate}
-              onApplyTemplate={(templateName: string) => handleApplyTemplate(false, true, true, templateName)}
-              onFetchTemplateList={fetchTemplateList}
-              onEditTemplate={() => setShowTemplateEditor(true)}
-              onViewCompliance={handleShowCompliance}
+              onUseAsTemplate={templatesOn ? handleUseAsTemplate : undefined}
+              onApplyTemplate={templatesOn ? (templateName: string) => handleApplyTemplate(false, true, true, templateName) : undefined}
+              onFetchTemplateList={templatesOn ? fetchTemplateList : undefined}
+              onEditTemplate={templatesOn ? () => setShowTemplateEditor(true) : undefined}
+              onViewCompliance={templatesOn ? handleShowCompliance : undefined}
               onClose={handleCloseOverlay}
               onReport={handleReport}
               brokenLinks={fileBrokenLinks}

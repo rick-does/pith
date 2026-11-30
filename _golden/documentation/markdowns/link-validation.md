@@ -18,6 +18,8 @@ Every file chip in the hierarchy shows a single status indicator to the left of 
 
 Click the indicator to see a popup with three rows — **Frontmatter**, **Structure**, and **Links** — each showing its own green circle or warning icon. Frontmatter checks key compliance; Structure checks required headings from the template. Click anywhere outside to dismiss it.
 
+When templates are off for the project, the indicator reflects links only: there is no yellow ⚠, and the popup shows just the **Links** row. See [Turning templates on or off](frontmatter.md#turning-templates-on-or-off).
+
 In the Unlinked pane, the indicator appears when you hover over a chip or select it. Click the indicator to open the popup, or hover over the **eye icon** on the Unlinked header to reveal all indicators at once.
 
 ## Validating links

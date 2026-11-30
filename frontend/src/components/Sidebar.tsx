@@ -74,8 +74,8 @@ interface TreeOps {
 
 interface Indicators {
   brokenLinkMap: Record<string, number>;
-  frontmatterIssueMap: Record<string, boolean>;
-  templateIssueMap: Record<string, boolean>;
+  frontmatterIssueMap?: Record<string, boolean>;
+  templateIssueMap?: Record<string, boolean>;
 }
 
 interface SidebarProps {

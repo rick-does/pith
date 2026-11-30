@@ -100,6 +100,20 @@ export async function updateProjectPaths(name: string, markdownsDir: string, tre
   }
 }
 
+export async function openViewerWindow(project: string, kind: "report" | "export"): Promise<void> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(project)}/${kind}/window`, { method: "POST" });
+  if (!r.ok) throw new Error("Failed to open window");
+}
+
+export async function setProjectTemplates(name: string, enabled: boolean): Promise<void> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(name)}/templates`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!r.ok) throw new Error("Failed to update template setting");
+}
+
 export async function createProject(name: string, markdownsDir?: string, treeYaml?: string): Promise<void> {
   const r = await fetch(`${BASE}/projects/${name}`, {
     method: "POST",

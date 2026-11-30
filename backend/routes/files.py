@@ -22,6 +22,7 @@ from ..utils import (
     safe_path,
     save_collection,
     save_unlinked_nodes,
+    templates_enabled,
 )
 
 router = APIRouter()
@@ -45,12 +46,15 @@ async def api_create_markdown(project: str, file_path: str):
         raise HTTPException(409, "File already exists")
     fp.parent.mkdir(parents=True, exist_ok=True)
     title = Path(file_path).stem.replace("-", " ").replace("_", " ").title()
-    tmpl = load_unified_template(project)
-    fm_match = re.match(r'^---\n.*?\n---\n?', tmpl, re.DOTALL)
-    fm_block = fm_match.group(0) if fm_match else ""
-    body = tmpl[fm_match.end():] if fm_match else tmpl
-    body = re.sub(r'^#\s+.+\n?', '', body, count=1, flags=re.MULTILINE)
-    content = fm_block + f"# {title}\n" + body.lstrip('\n')
+    if templates_enabled(project):
+        tmpl = load_unified_template(project)
+        fm_match = re.match(r'^---\n.*?\n---\n?', tmpl, re.DOTALL)
+        fm_block = fm_match.group(0) if fm_match else ""
+        body = tmpl[fm_match.end():] if fm_match else tmpl
+        body = re.sub(r'^#\s+.+\n?', '', body, count=1, flags=re.MULTILINE)
+        content = fm_block + f"# {title}\n" + body.lstrip('\n')
+    else:
+        content = f"# {title}\n"
     fp.write_text(content, encoding="utf-8")
     import os as _os
     md_rel = Path(_os.path.relpath(fp, md_dir.resolve())).as_posix()
@@ -206,6 +210,7 @@ async def api_save_project_md(project: str, request: Request):
                 markdowns_dir=_Path(str(markdowns_dir_val)) if markdowns_dir_val else get_markdowns_dir(project),
                 template=_Path(str(template_val)) if template_val else None,
                 archived=bool(meta.get("archived", False)),
+                templates=meta.get("templates"),
             )
     pmd.write_text(new_content, encoding="utf-8")
     return {"status": "saved"}

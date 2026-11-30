@@ -7,6 +7,23 @@ PiTH supports YAML frontmatter in markdown files (with opening and closing `---`
 
 PiTH automatically strips Frontmatter from the rendered preview so it doesn't appear in the output.
 
+## Turning templates on or off
+
+Templates are optional and set per project. New projects start with templates **off**: the project is a YAML hierarchy pointing at plain markdown files, with no frontmatter or heading requirements. Projects created before this setting existed keep templates on.
+
+To change it, click **⋮** on the project chip and choose **Template → Turn templates on** (or **Turn templates off**). The setting is saved in the project's `.pith-project` metadata.
+
+When templates are off:
+
+- The **Template** tab is hidden from the editor tab bar
+- **Template → View template** and **Template → Compliance** are hidden from the project menu
+- File chip indicators show only link status — no yellow ⚠, and no Frontmatter or Structure rows in the indicator popup
+- New files contain only a `# Title` heading, with no frontmatter
+
+Turning templates off doesn't change any files. Frontmatter already in your files stays there, and the preview still strips it.
+
+The rest of this page describes projects with templates on.
+
 ## The project template
 
 Each project points at a template file stored centrally in `~/.pith/templates/`. The template defines:
@@ -40,7 +57,7 @@ While editing a file, open the **Template** tab in the editor sub-bar. From ther
 
 ### From the project menu
 
-Click **⋮** on the project chip and choose **Template → View template** or **Template → Compliance**.
+Click **⋮** on the project chip and choose **Template → View template** or **Template → Compliance**. The same flyout has **Turn templates off**.
 
 ### Editing the template directly
 

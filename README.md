@@ -26,7 +26,7 @@ If you've ever maintained a documentation site and found yourself hand-editing a
 - **Built-in editor with live preview** — split pane with syntax highlighting, rendered preview, and vi mode (`:w` / `:x`)
 - **Readability stats** — word count, sentence length, and 5 readability scores per file
 - **Scan Project** — project-wide analysis report with export to HTML/PDF
-- **Frontmatter templates** — define expected keys per project, scan for compliance, batch-update files
+- **Frontmatter templates** — optional per project (off by default): define expected keys, scan for compliance, batch-update files
 - **Internal link validation** — project-wide broken link scan; per-file panel that re-checks on save
 - **Full-text search** — search across all files with highlighted match context
 - **Mermaid diagrams** — flowcharts, sequence diagrams, and more render live in the preview pane

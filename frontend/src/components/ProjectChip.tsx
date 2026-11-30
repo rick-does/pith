@@ -26,6 +26,8 @@ export interface ProjectChipProps {
   onOpenYaml: () => void;
   onEditTemplate: () => void;
   onCheckCompliance: () => void;
+  templatesOn: boolean;
+  onToggleTemplates: (enabled: boolean) => Promise<void>;
   onValidateLinks: () => void;
   onExportHtml: () => void;
   onReport: () => void;
@@ -40,7 +42,7 @@ export interface ProjectChipProps {
   onEditProjectPaths: () => void;
 }
 
-export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, onQuickOpenYaml, onEditProjectPaths }: ProjectChipProps) {
+export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, templatesOn, onToggleTemplates, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, onQuickOpenYaml, onEditProjectPaths }: ProjectChipProps) {
 
 
 
@@ -279,6 +281,7 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
                 <span style={flyoutArrow}>&#9656;</span>
                 {templateSubmenuOpen && (
                   <div style={submenuStyle}>
+                    {templatesOn && <>
                     <div style={{ ...menuItem }}
                       onClick={() => { onEditTemplate(); setMenuOpen(false); setTemplateSubmenuOpen(false); }}
                       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
@@ -289,6 +292,12 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
                       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
                       onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
                     >Compliance</div>
+                    </>}
+                    <div style={{ ...menuItem }}
+                      onClick={() => { onToggleTemplates(!templatesOn).catch(() => {}); setMenuOpen(false); setTemplateSubmenuOpen(false); }}
+                      onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
+                      onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
+                    >{templatesOn ? "Turn templates off" : "Turn templates on"}</div>
                   </div>
                 )}
               </div>

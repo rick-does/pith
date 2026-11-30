@@ -51,7 +51,7 @@
         A project is the parent container for all the files related to managing a Markdown collection. You can either create a project and then populate with Markdowns, or load an existing YAML file or directory of Markdown files into PiTH, and PiTH creates the project automatically.
 
       - YAML file
-        A YAML file defines the hierarchical relationships among the Markdown files. As you drag and drop files in the hierarchy tree, PiTH updates the YAML file to store the structure. 
+        A YAML file defines the hierarchical relationships among the Markdown files. As you drag and drop files in the hierarchy tree, PiTH updates the YAML file to store the current structure. 
 
   - Hierarchy editor
   

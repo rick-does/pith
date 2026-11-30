@@ -433,9 +433,9 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
 
   return (
     <div style={{ borderBottom: "1px solid #333", background: "#111", flexShrink: 0 }}>
-      <div style={{ display: "flex", alignItems: "stretch", padding: "3px 0" }}>
+      <div style={{ display: "flex", alignItems: "stretch", padding: "3px 0 3px 12px" }}>
         {hasTemplate && (
-          <div style={{ position: "relative", display: "flex", marginLeft: 12 }}>
+          <div style={{ position: "relative", display: "flex" }}>
             <Tab id="template" label="Template" />
           </div>
         )}
@@ -443,7 +443,7 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
           <div style={{ position: "relative", display: "flex" }}>
             <Tab id="stats" label="Stats" />
             {active === "stats" && (
-              <div style={overlayStyle}>
+              <div style={{ ...overlayStyle, left: hasTemplate ? -20 : 0 }}>
                 {statsLoading && <span style={{ fontSize: 13, color: "#888" }}>Loading…</span>}
                 {statsError && <span style={{ fontSize: 13, color: "#f66" }}>{statsError}</span>}
                 {stats && (

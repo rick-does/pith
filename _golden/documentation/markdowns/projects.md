@@ -23,6 +23,10 @@ The orange chip at the top of the hierarchy pane shows the current project name.
 5. Optionally browse to a **YAML file** — an existing `.yaml` or `.yml` file to use as the project's hierarchy. See [Using an existing YAML](#using-an-existing-yaml) below.
 6. Click **Create**
 
+If a project with that metadata directory name already exists, PiTH shows an error and creates nothing; change the name and click **Create** again.
+
+New projects start with templates off. See [Turning templates on or off](frontmatter.md#turning-templates-on-or-off).
+
 PiTH creates the markdowns directory if it does not exist. If you selected a YAML file, PiTH uses it as the working hierarchy and reads whatever format it finds. If you did not select a YAML file, PiTH creates a new `tree.yaml` in `~/.pith/projects/<name>/`.
 
 ### Using an existing YAML

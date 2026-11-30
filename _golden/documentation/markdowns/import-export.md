@@ -21,7 +21,7 @@ PiTH supports:
 
 Click **⋮ → View HTML/PDF** to generate a single HTML document containing all files in hierarchy order. The document includes a cover page, table of contents, and all sections with print-friendly styling.
 
-In a browser, the page opens in a new tab with **Save as HTML** and **Print / Save as PDF** buttons. In the standalone app, it opens in an overlay with a Save button.
+In a browser, the document opens in a new browser tab; use the browser's own Save (`Ctrl+S`) and Print (`Ctrl+P`) to keep a copy or make a PDF. In the desktop app, it opens in a separate window with **Save as HTML** and **Print / Save as PDF** buttons. **Save as HTML** opens your system's save dialog. Closing the export window leaves PiTH open.
 
 ## Notes
 

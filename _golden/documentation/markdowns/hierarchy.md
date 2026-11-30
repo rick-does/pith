@@ -27,9 +27,9 @@ Select a file chip by clicking it. The d-pad arrow buttons appear in the left ma
 
 ## Adding a file
 
-Click **⋮** on the project chip, then **File → New file**. The file is added to the project's markdowns directory and added to the bottom of the hierarchy tree. To create a new file in the [Unlinked pane](unlinked-files.md) instead, click **⋮** on the Unlinked chip. If the project has a file template, the file becomes an instance of the template — see [Template](editing.md#template).
+Click **⋮** on the project chip, then **File → New file**. The file is added to the project's markdowns directory and added to the bottom of the hierarchy tree. To create a new file in the [Unlinked pane](unlinked-files.md) instead, click **⋮** on the Unlinked chip. If templates are on for the project, the file becomes an instance of the template — see [Template](editing.md#template). Otherwise the file contains only a `# Title` heading.
 
-To add a child to an existing file, click **⋮** on that file chip and choose **New sub-page**. The child is added as the last of that files children is also pre-populated from the file template if one exists.
+To add a child to an existing file, click **⋮** on that file chip and choose **New sub-page**. The child is added as the last of that files children is also pre-populated from the file template if templates are on for the project.
 
 To create a child that starts as a copy of the parent, choose **Copy to new sub-page**. The new file gets the parent's content with "-copy" appended to the title and filename.
 

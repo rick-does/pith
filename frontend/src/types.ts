@@ -18,6 +18,7 @@ export interface ProjectInfo {
   name: string;
   title: string;
   archived?: boolean;
+  templates?: boolean;
   markdowns_dir?: string;
   yaml_dir?: string;
   yaml_exists?: boolean;

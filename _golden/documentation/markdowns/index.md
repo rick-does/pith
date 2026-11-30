@@ -20,7 +20,7 @@ PiTH also includes:
 
 - [Full-text search](search.md) across all files in a project
 - [Internal link validation](link-validation.md) — scan for broken links project-wide or per file
-- [Frontmatter template management](frontmatter.md) — define expected YAML keys, check compliance, and batch-update files
+- [Frontmatter template management](frontmatter.md) — optional per project: define expected YAML keys, check compliance, and batch-update files
 - [File structure templates](editing.md#template) — define required headings; new files are pre-populated automatically
 - [Quick Open YAML](projects.md#quick-open-yaml) — point PiTH at any `mkdocs.yml`, custom nav config, or YAML with markdown paths and start working immediately
 

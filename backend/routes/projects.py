@@ -14,6 +14,7 @@ from ..utils import (
     delete_project,
     discover_pith_projects,
     get_project_paths,
+    set_project_templates,
     update_project_paths,
     restore_project,
     extract_title,
@@ -142,8 +143,19 @@ async def api_update_project_paths(name: str, request: Request):
     return {"status": "updated"}
 
 
+@router.put("/api/projects/{name}/templates")
+async def api_set_project_templates(name: str, request: Request):
+    if not project_exists(name):
+        raise HTTPException(404, "Project not found")
+    data = await request.json()
+    set_project_templates(name, bool(data.get("enabled", False)))
+    return {"status": "updated"}
+
+
 @router.post("/api/projects/{name}")
 async def api_create_project(name: str, request: Request):
+    if project_exists(name):
+        raise HTTPException(409, f'A project named "{name}" already exists')
     data = await request.json()
     markdowns_dir = data.get("markdowns_dir", "").strip() or None
     tree_yaml = data.get("tree_yaml", "").strip() or None

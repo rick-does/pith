@@ -44,11 +44,11 @@ Vi-specific save commands:
 
 ## Editor tab bar
 
-Below the editor toolbar is a bar with the following tabs: **Template**, **Stats**, **Issues**, **Structure**, and **Scan Project**, and on the right side a **Themes** button. Click any tab header to expand it; clicking an open tab collapses it. Only one tab can be open at a time. The Stats, Issues, and Structure panels open as floating overlays so they don't push the editor down.
+Below the editor toolbar is a bar with the following tabs: **Template**, **Stats**, **Issues**, **Structure**, and **Scan Project**, and on the right side a **Themes** button. Click any tab header to expand it; clicking an open tab collapses it. Only one tab can be open at a time. The Stats, Issues, and Structure panels open as floating overlays so they don't push the editor down. The **Template** tab appears only when templates are on for the project.
 
 ## Template
 
-The **Template** tab shows action buttons for working with the project template:
+The **Template** tab appears only when templates are on for the project — see [Turning templates on or off](frontmatter.md#turning-templates-on-or-off). It shows action buttons for working with the project template:
 
 - **Apply template** — applies the template to this file using the currently configured options (configure them in **View template** or the compliance dialog — see [Frontmatter and Templates](frontmatter.md))
 - **Use as template** — saves this file's current content as the project's template (the file in `~/.pith/templates/` that the project's `.pith-project` points to), replacing the previous content. Because templates can be shared across projects, this affects every project using the same template. PiTH saves the content verbatim, including any specific frontmatter values. If you want placeholder values in the template (e.g. `Title:` with no value), edit the template directly via **View template** instead
@@ -107,12 +107,15 @@ Available themes:
 
 The **Scan Project** button in the tab bar (next to Structure) runs Stats, Issues, and Structure analysis on every file in the current project and produces a single HTML report. The same action is available from **⋮ → Scan Project** in the project menu.
 
-The report opens in a full-screen overlay and includes:
+The report includes:
 
 - A summary table with word count, readability score, and issue badges for each file
 - A per-file section with the full stats grid, issues list, and structure outline
 
-Use the **Save as HTML** button to download the report, or **Print / Save as PDF** to send it to a printer or PDF writer.
+Where the report opens depends on how you run PiTH:
+
+- **In a browser** — the report opens in a new browser tab. Use the browser's own Save (`Ctrl+S`) and Print (`Ctrl+P`) to keep a copy or make a PDF.
+- **In the desktop app** — the report opens in a separate window with **Save as HTML** and **Print / Save as PDF** buttons. **Save as HTML** opens your system's save dialog. Closing the report window leaves PiTH open.
 
 ## Multi-tab editor
 
