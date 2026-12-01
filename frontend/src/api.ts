@@ -2,6 +2,8 @@ import type { CollectionStructure, FileInfo, ProjectInfo } from "./types";
 
 const BASE = "/api";
 
+export const encPath = (path: string) => encodeURIComponent(path);
+
 export interface ImageInfo { name: string; size: number; }
 
 export async function listImages(project: string): Promise<ImageInfo[]> {
@@ -188,14 +190,14 @@ export async function saveCollection(project: string, collection: CollectionStru
 }
 
 export async function fetchMarkdown(project: string, path: string): Promise<string> {
-  const r = await fetch(`${BASE}/projects/${project}/markdown/${path}`);
+  const r = await fetch(`${BASE}/projects/${project}/markdown/${encPath(path)}`);
   if (!r.ok) throw new Error("File not found");
   const data = await r.json();
   return data.content;
 }
 
 export async function saveMarkdown(project: string, path: string, content: string): Promise<void> {
-  const r = await fetch(`${BASE}/projects/${project}/markdown/${path}`, {
+  const r = await fetch(`${BASE}/projects/${project}/markdown/${encPath(path)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, content }),
@@ -204,7 +206,7 @@ export async function saveMarkdown(project: string, path: string, content: strin
 }
 
 export async function createFile(project: string, path: string): Promise<{ path: string }> {
-  const r = await fetch(`${BASE}/projects/${project}/markdown/${path}`, { method: "POST" });
+  const r = await fetch(`${BASE}/projects/${project}/markdown/${encPath(path)}`, { method: "POST" });
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
     throw new Error(err.detail ?? "Failed to create file");
@@ -213,18 +215,18 @@ export async function createFile(project: string, path: string): Promise<{ path:
 }
 
 export async function deleteFile(project: string, path: string): Promise<void> {
-  const r = await fetch(`${BASE}/projects/${project}/markdown/${path}`, { method: "DELETE" });
+  const r = await fetch(`${BASE}/projects/${project}/markdown/${encPath(path)}`, { method: "DELETE" });
   if (!r.ok) throw new Error("Failed to delete file");
 }
 
 export async function archiveFile(project: string, path: string): Promise<{ archived_as: string | null }> {
-  const r = await fetch(`${BASE}/projects/${project}/archive-markdown/${path}`, { method: "POST" });
+  const r = await fetch(`${BASE}/projects/${project}/archive-markdown/${encPath(path)}`, { method: "POST" });
   if (!r.ok) throw new Error("Failed to archive file");
   return r.json();
 }
 
 export async function renameFile(project: string, oldPath: string, newPath: string): Promise<{ new_path: string }> {
-  const r = await fetch(`${BASE}/projects/${project}/rename/${oldPath}`, {
+  const r = await fetch(`${BASE}/projects/${project}/rename/${encPath(oldPath)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ new_path: newPath }),
@@ -310,7 +312,7 @@ export async function fetchTemplateList(): Promise<string[]> {
 }
 
 export async function applyTemplate(project: string, path: string, removeExtra = false, applyFm = true, appendBody = true, templateName?: string): Promise<{ content: string }> {
-  const r = await fetch(`${BASE}/projects/${project}/template/apply/${path}`, {
+  const r = await fetch(`${BASE}/projects/${project}/template/apply/${encPath(path)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ remove_extra: removeExtra, apply_fm: applyFm, append_body: appendBody, template_name: templateName ?? null }),
@@ -333,7 +335,7 @@ export async function useFileAsTemplate(project: string, path: string, content?:
   const body: Record<string, string> = {};
   if (content !== undefined) body.content = content;
   if (name) body.name = name;
-  const r = await fetch(`${BASE}/projects/${project}/template/from-file/${path}`, {
+  const r = await fetch(`${BASE}/projects/${project}/template/from-file/${encPath(path)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -452,13 +454,13 @@ export async function validateProjectLinks(project: string): Promise<FileLinkRep
 }
 
 export async function validateFileLinks(project: string, path: string): Promise<BrokenLink[]> {
-  const r = await fetch(`${BASE}/projects/${project}/links/validate/${path}`);
+  const r = await fetch(`${BASE}/projects/${project}/links/validate/${encPath(path)}`);
   if (!r.ok) throw new Error("Validation failed");
   return r.json();
 }
 
 export async function fetchIncomingLinks(project: string, path: string): Promise<IncomingLink[]> {
-  const r = await fetch(`${BASE}/projects/${project}/links/incoming/${path}`);
+  const r = await fetch(`${BASE}/projects/${project}/links/incoming/${encPath(path)}`);
   if (!r.ok) throw new Error("Failed to fetch incoming links");
   return r.json();
 }

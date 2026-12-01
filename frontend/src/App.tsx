@@ -350,9 +350,13 @@ export default function App() {
       return;
     }
     const [text, broken] = await Promise.all([
-      fetchMarkdown(currentProject, path).catch(() => "# Error loading file"),
+      fetchMarkdown(currentProject, path).catch(() => null),
       validateFileLinks(currentProject, path).catch(() => []),
     ]);
+    if (text === null) {
+      window.alert(`Couldn't open "${path}" — the file could not be loaded.`);
+      return;
+    }
     const newTab: EditorTab = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       type: "editor",

@@ -6,6 +6,7 @@ import CodeEditor, { EDITOR_THEMES } from "./CodeEditor";
 import type { CodeEditorHandle } from "./CodeEditor";
 import MermaidBlock from "./MermaidBlock";
 import type { BrokenLink } from "../api";
+import { encPath } from "../api";
 import { initSpellWorker, addWordToWorker } from "../spellcheck";
 import { basename, fullPath } from "../treeHelpers";
 
@@ -348,7 +349,7 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
   useEffect(() => {
     if (active === "stats" && project && filePath) {
       setStats(null); setStatsError(null); setStatsLoading(true);
-      fetch(`/api/projects/${project}/stats/${filePath}`)
+      fetch(`/api/projects/${project}/stats/${encPath(filePath)}`)
         .then(r => { if (!r.ok) throw new Error("Failed to load stats"); return r.json(); })
         .then(d => { setStats(d); setStatsLoading(false); })
         .catch(e => { setStatsError(e.message); setStatsLoading(false); });
@@ -358,7 +359,7 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
   useEffect(() => {
     if (active === "issues" && project && filePath) {
       setIssues(null); setIssuesError(null); setIssuesLoading(true);
-      fetch(`/api/projects/${project}/issues/${filePath}`)
+      fetch(`/api/projects/${project}/issues/${encPath(filePath)}`)
         .then(r => { if (!r.ok) throw new Error("Failed to load issues"); return r.json(); })
         .then(d => { setIssues(d); setIssuesLoading(false); })
         .catch(e => { setIssuesError(e.message); setIssuesLoading(false); });
@@ -368,7 +369,7 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
   useEffect(() => {
     if (active === "structure" && project && filePath) {
       setStructure(null); setStructureError(null); setStructureLoading(true);
-      fetch(`/api/projects/${project}/structure/${filePath}`)
+      fetch(`/api/projects/${project}/structure/${encPath(filePath)}`)
         .then(r => { if (!r.ok) throw new Error("Failed to load structure"); return r.json(); })
         .then(d => { setStructure(d); setStructureLoading(false); })
         .catch(e => { setStructureError(e.message); setStructureLoading(false); });
