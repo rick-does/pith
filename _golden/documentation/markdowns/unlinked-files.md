@@ -40,6 +40,8 @@ The ← key moves all selected files into the hierarchy at once. You can also mu
 
 Hover over the **eye icon** on the Unlinked header to reveal status indicators on all unlinked chips at once, without selecting them.
 
+With [tight chips](hierarchy.md#tight-chips) on, unlinked file chips have no **⋮** button: right-click a chip to open its menu.
+
 ## Sorting unlinked files
 
 Click **⋮** on the Unlinked chip to change the sort order:

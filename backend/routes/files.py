@@ -211,6 +211,7 @@ async def api_save_project_md(project: str, request: Request):
                 template=_Path(str(template_val)) if template_val else None,
                 archived=bool(meta.get("archived", False)),
                 templates=meta.get("templates"),
+                tight=meta.get("tight"),
             )
     pmd.write_text(new_content, encoding="utf-8")
     return {"status": "saved"}

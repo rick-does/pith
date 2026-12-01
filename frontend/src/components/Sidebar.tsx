@@ -33,7 +33,7 @@ import {
   basename,
   isAbsolute,
 } from "../treeHelpers";
-import { GAP, COL_W, TOP_SENTINEL } from "./SortableItemConstants";
+import { ROW_GAP, COL_W, TOP_SENTINEL, TIGHT_GAP, TIGHT_ORPHAN_GAP, TIGHT_INDENT, TIGHT_FONT } from "./SortableItemConstants";
 import { SortableItem } from "./SortableItem";
 import OrphanPane from "./OrphanPane";
 import ProjectChip, { type ProjectChipProps } from "./ProjectChip";
@@ -58,10 +58,10 @@ function deepestPointerCollision(args: Parameters<typeof closestCenter>[0]) {
   }).slice(0, 1);
 }
 
-function TopSentinel() {
+function TopSentinel({ gap }: { gap: number }) {
   const { setNodeRef } = useSortable({ id: TOP_SENTINEL });
   return (
-    <div ref={setNodeRef} style={{ height: `${GAP}px`, marginTop: `-${GAP}px`, marginBottom: `-${GAP}px` }} />
+    <div ref={setNodeRef} style={{ height: `${gap}px`, marginTop: `-${gap}px`, marginBottom: `-${gap}px` }} />
   );
 }
 
@@ -503,7 +503,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                 </div>
               )}
 
-              <TopSentinel />
+              <TopSentinel gap={chip.tight ? TIGHT_GAP : ROW_GAP} />
 
               {collection.root.map((node, idx) => (
                 <SortableItem
@@ -534,6 +534,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                   frontmatterIssueMap={indicators.frontmatterIssueMap}
                   templateIssueMap={indicators.templateIssueMap}
                   showIndicators={chip.showIndicators}
+                  tight={chip.tight}
                 />
               ))}
 
@@ -556,6 +557,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
               frontmatterIssueMap={indicators.frontmatterIssueMap}
               templateIssueMap={indicators.templateIssueMap}
               showIndicators={chip.showIndicators}
+              tight={chip.tight}
             />
 
           </div>
@@ -563,12 +565,19 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
         <DragOverlay dropAnimation={{ duration: 150, easing: "cubic-bezier(0.18, 0.67, 0.6, 1.22)" }}>
           {activeId ? (() => {
             const isOrphanDrag = orphans.some(o => o.path === activeId);
+            const tight = chip.tight;
+            const vPad = tight ? 2 : 5;
+            const fontSize = tight ? TIGHT_FONT : "15px";
 
-            const indicatorIcon = (path: string) => {
+            const indicatorLevel = (path: string) => {
               const bc = indicators.brokenLinkMap?.[path] ?? 0;
               const fm = indicators.frontmatterIssueMap?.[path] ?? false;
               const tm = indicators.templateIssueMap?.[path] ?? false;
-              const level = bc > 0 ? "red" : (fm || tm) ? "yellow" : "green";
+              return bc > 0 ? "red" : (fm || tm) ? "yellow" : "green";
+            };
+            const showIcon = (path: string) => chip.showIndicators && !(tight && indicatorLevel(path) === "green");
+            const indicatorIcon = (path: string) => {
+              const level = indicatorLevel(path);
               return level === "green"
                 ? <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#3a7d44", flexShrink: 0, marginTop: "2px" }} />
                 : <span style={{ fontSize: "13px", lineHeight: 1, fontWeight: "bold", color: level === "red" ? "#c00" : "#cc8800", userSelect: "none" }}>&#9888;</span>;
@@ -578,23 +587,23 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
               const label = chip.titleMode ? node.title : basename(node.path);
               const hasChildren = (node.children ?? []).length > 0;
               const isExpanded = expanded.has(node.path);
-              const pad = chip.showIndicators ? "45px" : "31px";
+              const pad = chip.showIndicators ? "45px" : tight ? "12px" : "31px";
               return (
                 <React.Fragment key={node.path}>
-                  <div style={{ display: "flex", alignItems: "stretch", margin: `${GAP}px 0`, marginLeft: `${indent * COL_W}px` }}>
+                  <div style={{ display: "flex", alignItems: "stretch", margin: `${tight ? TIGHT_GAP : ROW_GAP}px 0`, marginLeft: `${indent * (tight ? TIGHT_INDENT : COL_W)}px` }}>
                     <div style={{ minWidth: 0, position: "relative" }}>
-                      <div style={{ display: "inline-flex", alignItems: "stretch", width: "2.5in", overflow: "visible", borderRadius: "6px", border: "1.5px solid #1a6fa8", background: selected ? "#e8f4fd" : "#fff", boxShadow: selected ? "inset 5px 0 0 0 #1a6fa8" : "none", userSelect: "none" }}>
-                        <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `5px ${pad} 5px 12px`, position: "relative" }}>
+                      <div style={{ display: "inline-flex", alignItems: "stretch", verticalAlign: "top", width: "2.5in", overflow: "visible", borderRadius: tight ? "4px" : "6px", border: "1.5px solid #1a6fa8", background: selected ? "#e8f4fd" : tight ? "#f0f6ff" : "#fff", boxShadow: selected ? "inset 5px 0 0 0 #1a6fa8" : "none", userSelect: "none" }}>
+                        <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `${vPad}px ${pad} ${vPad}px 12px`, position: "relative" }}>
                           {hasChildren
-                            ? <span style={{ width: "16px", flexShrink: 0, marginTop: "-5px", marginBottom: "-5px", marginRight: "3px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                            ? <span style={{ width: "16px", flexShrink: 0, marginTop: `-${vPad}px`, marginBottom: `-${vPad}px`, marginRight: "3px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                                 <svg width="9" height="13" viewBox="0 0 11 16" fill="none" stroke="#888" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}><polyline points="2,2 9,8 2,14"/></svg>
                               </span>
                             : <span style={{ width: "16px", marginRight: "3px", flexShrink: 0 }} />
                           }
-                          <span style={{ fontSize: "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(node.path) ? "italic" : "normal" }}>{label}</span>
-                          {chip.showIndicators && <span style={{ position: "absolute", right: "31px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(node.path)}</span>}
+                          <span style={{ fontSize, fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(node.path) ? "italic" : "normal" }}>{label}</span>
+                          {showIcon(node.path) && <span style={{ position: "absolute", right: "31px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(node.path)}</span>}
                         </div>
-                        <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>
+                        {!tight && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>}
                       </div>
                     </div>
                   </div>
@@ -611,13 +620,13 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                     const o = orphans.find(x => x.path === p);
                     const label = o ? (chip.titleMode ? o.title : basename(o.path)) : basename(p);
                     return (
-                      <div key={p} style={{ margin: i === 0 ? "8px 0" : "4px 0" }}>
-                        <div style={{ position: "relative", display: "inline-flex", alignItems: "stretch", width: "2.5in", overflow: "visible", background: "#fff3e0", boxShadow: "inset 5px 0 0 0 #ff8c00", borderRadius: "4px", userSelect: "none" }}>
-                          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `5px ${chip.showIndicators ? "50px" : "36px"} 5px 12px`, position: "relative" }}>
-                            <span style={{ fontSize: "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(p) ? "italic" : "normal" }}>{label}</span>
-                            {chip.showIndicators && <span style={{ position: "absolute", right: "36px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(p)}</span>}
+                      <div key={p} style={{ margin: tight ? `${TIGHT_ORPHAN_GAP}px 0` : i === 0 ? "8px 0" : "4px 0" }}>
+                        <div style={{ position: "relative", display: "inline-flex", alignItems: "stretch", width: "2.5in", overflow: "visible", background: "#fff3e0", boxShadow: "inset 5px 0 0 0 #ff8c00", border: tight ? "1.5px solid #ff8c00" : undefined, borderRadius: "4px", userSelect: "none" }}>
+                          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `${vPad}px ${chip.showIndicators ? "50px" : tight ? "12px" : "36px"} ${vPad}px 12px`, position: "relative" }}>
+                            <span style={{ fontSize, fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(p) ? "italic" : "normal" }}>{label}</span>
+                            {showIcon(p) && <span style={{ position: "absolute", right: "36px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(p)}</span>}
                           </div>
-                          <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "36px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>
+                          {!tight && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "36px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>}
                         </div>
                       </div>
                     );
@@ -629,7 +638,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
             const [, activeNode] = removeNode(collection.root, activeId);
             if (!activeNode) return null;
             return (
-              <div style={{ marginLeft: activeDepth > 0 ? `${activeDepth * COL_W}px` : 0 }}>
+              <div style={{ marginLeft: activeDepth > 0 ? `${activeDepth * (tight ? TIGHT_INDENT : COL_W)}px` : 0 }}>
                 {renderHierarchyChip(activeNode, true, 0)}
               </div>
             );

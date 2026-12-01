@@ -22,6 +22,8 @@ When templates are off for the project, the indicator reflects links only: there
 
 In the Unlinked pane, the indicator appears when you hover over a chip or select it. Click the indicator to open the popup, or hover over the **eye icon** on the Unlinked header to reveal all indicators at once.
 
+With [tight chips](hierarchy.md#tight-chips) on, the green circle is hidden: chips show an indicator only when there's a problem. Hovering over the eye icon still reveals every Unlinked chip's indicator, green circles included.
+
 ## Validating links
 
 Click **⋮** on the project chip, then **Validate links**. This scans every file and opens a report showing all files with broken links. Click any file in the report to open it in the editor.

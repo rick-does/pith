@@ -27,6 +27,7 @@ import {
   quickOpenYaml,
   discoverProjects,
   setProjectTemplates,
+  setProjectTight,
   openViewerWindow,
 } from "./api";
 import type { CollectionStructure, FileInfo, FileNode, ProjectInfo, EditorTab, OverlayType } from "./types";
@@ -437,6 +438,13 @@ export default function App() {
     setProjects(ps.filter((p: ProjectInfo) => !p.archived));
   }, [currentProject]);
 
+  const handleToggleTight = useCallback(async (enabled: boolean) => {
+    if (!currentProject) return;
+    await setProjectTight(currentProject, enabled);
+    const ps = await listProjects();
+    setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+  }, [currentProject]);
+
   const handleShowLinkReport = useCallback(async () => {
     if (!currentProject) return;
     const items = await validateProjectLinks(currentProject);
@@ -699,6 +707,7 @@ export default function App() {
   const currentMarkdownsDir = projects.find(p => p.name === currentProject)?.markdowns_dir || undefined;
   const currentYamlDir = projects.find(p => p.name === currentProject)?.yaml_dir || undefined;
   const templatesOn = projects.find(p => p.name === currentProject)?.templates === true;
+  const tightOn = projects.find(p => p.name === currentProject)?.tight === true;
 
   if (loading) {
     return (
@@ -811,6 +820,8 @@ export default function App() {
             onToggleIndicators: handleToggleIndicators,
             showNewProjectFile,
             onToggleNewProjectFile: handleToggleNewProjectFile,
+            tight: tightOn,
+            onToggleTight: handleToggleTight,
             onQuickOpenYaml: () => setQuickOpenYamlOpen(true),
             onEditProjectPaths: () => setEditProjectPathsOpen(true),
           }}

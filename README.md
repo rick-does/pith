@@ -16,7 +16,7 @@ If you've ever maintained a documentation site and found yourself hand-editing a
 
 ### Organize
 
-- **Visual hierarchy** — drag and drop files to reorder and nest them; keyboard shortcuts for fine-grained control
+- **Visual hierarchy** — drag and drop files to reorder and nest them; keyboard shortcuts for fine-grained control; optional tight chip layout per project for large doc sets
 - **Unlinked file management** — files not in the hierarchy surface automatically; rubber-band, shift-click, and ctrl-click multi-select; multi-drag to hierarchy
 - **Flatten / restore** — flatten the tree to start fresh; restore the saved hierarchy if you change your mind
 - **Multiple projects** — switch between doc sets without losing your place; quick access to the last 5 opened, full searchable list via Open Project; edit a project's title, directory name, markdowns location, and YAML path at any time via Edit Project Paths

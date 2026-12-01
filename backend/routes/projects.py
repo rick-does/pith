@@ -14,7 +14,7 @@ from ..utils import (
     delete_project,
     discover_pith_projects,
     get_project_paths,
-    set_project_templates,
+    set_project_flag,
     update_project_paths,
     restore_project,
     extract_title,
@@ -148,7 +148,16 @@ async def api_set_project_templates(name: str, request: Request):
     if not project_exists(name):
         raise HTTPException(404, "Project not found")
     data = await request.json()
-    set_project_templates(name, bool(data.get("enabled", False)))
+    set_project_flag(name, "templates", bool(data.get("enabled", False)))
+    return {"status": "updated"}
+
+
+@router.put("/api/projects/{name}/tight")
+async def api_set_project_tight(name: str, request: Request):
+    if not project_exists(name):
+        raise HTTPException(404, "Project not found")
+    data = await request.json()
+    set_project_flag(name, "tight", bool(data.get("enabled", False)))
     return {"status": "updated"}
 
 

@@ -38,11 +38,13 @@ export interface ProjectChipProps {
   onToggleIndicators: () => void;
   showNewProjectFile: boolean;
   onToggleNewProjectFile: () => void;
+  tight: boolean;
+  onToggleTight: (enabled: boolean) => Promise<void>;
   onQuickOpenYaml: () => void;
   onEditProjectPaths: () => void;
 }
 
-export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, templatesOn, onToggleTemplates, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, onQuickOpenYaml, onEditProjectPaths }: ProjectChipProps) {
+export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, templatesOn, onToggleTemplates, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, tight, onToggleTight, onQuickOpenYaml, onEditProjectPaths }: ProjectChipProps) {
 
 
 
@@ -360,6 +362,17 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
                     >
                       <span style={{ fontSize: "13px" }}>{showNewProjectFile ? "Hide" : "Show"} new project file</span>
                     </div>
+                    {currentProject && (
+                      <div
+                        title="Smaller, borderless file chips for this project; right-click a chip for its menu"
+                        style={{ ...menuItem }}
+                        onClick={() => { onToggleTight(!tight).catch(() => {}); setMenuOpen(false); }}
+                        onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
+                        onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
+                      >
+                        <span style={{ fontSize: "13px" }}>{tight ? "Use normal chips" : "Use tight chips"} for this project</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

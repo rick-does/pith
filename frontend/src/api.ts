@@ -105,6 +105,15 @@ export async function openViewerWindow(project: string, kind: "report" | "export
   if (!r.ok) throw new Error("Failed to open window");
 }
 
+export async function setProjectTight(name: string, enabled: boolean): Promise<void> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(name)}/tight`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!r.ok) throw new Error("Failed to update chip size setting");
+}
+
 export async function setProjectTemplates(name: string, enabled: boolean): Promise<void> {
   const r = await fetch(`${BASE}/projects/${encodeURIComponent(name)}/templates`, {
     method: "PUT",

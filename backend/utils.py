@@ -117,7 +117,7 @@ def read_project_md_body(project: str) -> str:
     return body
 
 
-def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template: Path | None = None, archived: bool = False, templates: bool | None = None) -> str:
+def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template: Path | None = None, archived: bool = False, templates: bool | None = None, tight: bool | None = None) -> str:
     body = body.lstrip("\n")
     meta: dict = {
         "tree_yaml": str(tree_yaml),
@@ -127,6 +127,8 @@ def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template:
         meta["template"] = str(template)
     if templates is not None:
         meta["templates"] = bool(templates)
+    if tight is not None:
+        meta["tight"] = bool(tight)
     if archived:
         meta["archived"] = True
     yaml_str = yaml.dump(meta, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip()
@@ -177,6 +179,7 @@ def list_projects() -> list[dict]:
             "title": title,
             "archived": bool(meta.get("archived", False)),
             "templates": bool(meta.get("templates", True)),
+            "tight": bool(meta.get("tight", False)),
             "markdowns_dir": str(md_dir),
             "yaml_dir": str(coll_file.parent),
             "yaml_exists": coll_file.exists(),
@@ -697,17 +700,20 @@ def _set_project_archived(name: str, archived: bool) -> None:
             template=Path(str(meta["template"])) if meta.get("template") else None,
             archived=archived,
             templates=meta.get("templates"),
+            tight=meta.get("tight"),
         ),
         encoding="utf-8",
     )
 
 
-def set_project_templates(name: str, enabled: bool) -> None:
+def set_project_flag(name: str, key: str, enabled: bool) -> None:
     pmd = get_project_md(name)
     if not pmd.exists():
         return
     meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
     template_val = meta.get("template")
+    flags = {"templates": meta.get("templates"), "tight": meta.get("tight")}
+    flags[key] = enabled
     pmd.write_text(
         format_project_md(
             body=body,
@@ -715,7 +721,7 @@ def set_project_templates(name: str, enabled: bool) -> None:
             markdowns_dir=get_markdowns_dir(name),
             template=Path(str(template_val)) if template_val else None,
             archived=bool(meta.get("archived", False)),
-            templates=enabled,
+            **flags,
         ),
         encoding="utf-8",
     )
@@ -771,6 +777,7 @@ def update_project_paths(name: str, new_markdowns_dir: str, new_tree_yaml: str) 
             template=Path(str(template_val)) if template_val else None,
             archived=bool(meta.get("archived", False)),
             templates=meta.get("templates"),
+            tight=meta.get("tight"),
         ),
         encoding="utf-8",
     )
@@ -801,6 +808,7 @@ def rename_project(old_name: str, new_name: str) -> None:
                 template=Path(str(template_val)) if template_val else None,
                 archived=bool(meta.get("archived", False)),
                 templates=meta.get("templates"),
+                tight=meta.get("tight"),
             ),
             encoding="utf-8",
         )

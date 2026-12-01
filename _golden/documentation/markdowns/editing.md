@@ -6,7 +6,7 @@ Title: Markdown Editor
 
 ## Opening a file
 
-Double-click any file chip in the hierarchy to open it in the editor panel. You can also click **⋮** on any file chip in the hierarchy or the Unlinked pane and choose **View/Edit**.
+Double-click any file chip in the hierarchy to open it in the editor panel. You can also click **⋮** on any file chip in the hierarchy or the Unlinked pane and choose **View/Edit** (with [tight chips](hierarchy.md#tight-chips) on, right-click the chip instead).
 
 ## The editor
 

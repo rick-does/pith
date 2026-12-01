@@ -30,6 +30,7 @@ interface OrphanPaneProps {
   frontmatterIssueMap?: Record<string, boolean>;
   templateIssueMap?: Record<string, boolean>;
   showIndicators?: boolean;
+  tight?: boolean;
 }
 
 export default function OrphanPane({
@@ -38,7 +39,7 @@ export default function OrphanPane({
   orphanSort, setOrphanSort, orphanOrder,
   rubberBand, orphanSectionRef, orphanChipRefs,
   onOpen, onDelete, onAddOrphansToCollection, onRefresh,
-  arrowBtnRef, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators,
+  arrowBtnRef, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, tight,
 }: OrphanPaneProps) {
   const hasOrphans = orphans.length > 0;
   const [forceShowIndicators, setForceShowIndicators] = useState(false);
@@ -246,6 +247,7 @@ export default function OrphanPane({
                 templateIssueMap={templateIssueMap}
                 showIndicators={showIndicators}
                 forceShowIndicators={forceShowIndicators}
+                tight={tight}
               />
             ))}
             {rubberBand && (

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, CSSProperties } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { fetchMarkdown } from "../api";
 import { basename, fullPath, isExternal } from "../treeHelpers";
+import { TIGHT_ORPHAN_GAP, TIGHT_FONT } from "./SortableItemConstants";
 
 export interface OrphanItemProps {
   path: string;
@@ -23,9 +24,10 @@ export interface OrphanItemProps {
   templateIssueMap?: Record<string, boolean>;
   showIndicators?: boolean;
   forceShowIndicators?: boolean;
+  tight?: boolean;
 }
 
-export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSelect, onAddToSelection, onOpen, onDelete, onAddToHierarchy, currentProject, markdownsDir, yamlDir, setChipRef, activeId, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, forceShowIndicators }: OrphanItemProps) {
+export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSelect, onAddToSelection, onOpen, onDelete, onAddToHierarchy, currentProject, markdownsDir, yamlDir, setChipRef, activeId, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, forceShowIndicators, tight }: OrphanItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: path });
   const [hovered, setHovered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -72,9 +74,11 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
   const indicatorLevel = bc > 0 ? "red" : (fm || tmpl) ? "yellow" : "green";
 
   const mi: CSSProperties = { padding: "7px 14px", fontSize: "13px", cursor: "pointer", color: "#666", whiteSpace: "nowrap" };
+  const vPad = tight ? 2 : 5;
+  const active = isMultiSelected || hovered || forceShowIndicators || indicatorOpen;
 
   return (
-    <div ref={setNodeRef} style={{ transform: (isDragging || activeId !== null) ? undefined : txStr, transition: (isDragging || activeId !== null) ? undefined : transition ?? undefined, opacity: isDragging ? 0 : 1, margin: "8px 0" }}>
+    <div ref={setNodeRef} style={{ transform: (isDragging || activeId !== null) ? undefined : txStr, transition: (isDragging || activeId !== null) ? undefined : transition ?? undefined, opacity: isDragging ? 0 : 1, margin: tight ? `${TIGHT_ORPHAN_GAP}px 0` : "8px 0" }}>
       <div style={{ position: "relative", display: "inline-block" }}>
         <div
           {...attributes} {...listeners}
@@ -83,7 +87,7 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
           style={{
             position: "relative", display: "inline-flex", alignItems: "stretch",
             width: "2.5in", overflow: "visible",
-            background: isMultiSelected ? "#fff3e0" : (hovered || forceShowIndicators || indicatorOpen) ? "#fff8f0" : "transparent",
+            background: tight ? (active ? "#fff3e0" : "#f0f6ff") : isMultiSelected ? "#fff3e0" : (hovered || forceShowIndicators || indicatorOpen) ? "#fff8f0" : "transparent",
             boxShadow: isMultiSelected ? "inset 5px 0 0 0 #ff8c00" : "none",
             borderRadius: "4px", cursor: "pointer", userSelect: "none", outline: "none",
           }}
@@ -105,15 +109,16 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
               }, 250);
             }
           }}
+          onContextMenu={tight ? (e) => { e.preventDefault(); onAddToSelection(path); setMenuOpen(true); } : undefined}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => { setHovered(false); setPreviewContent(null); setPreviewFixed(null); }}
         >
-          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `5px ${(isMultiSelected || hovered || forceShowIndicators || indicatorOpen) ? "50px" : "10px"} 5px 12px`, position: "relative" }}>
-            <span style={{ fontSize: "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(path, markdownsDir) ? "italic" : "normal" }} title={tooltip}>
+          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `${vPad}px ${active ? "50px" : "10px"} ${vPad}px 12px`, position: "relative" }}>
+            <span style={{ fontSize: tight ? TIGHT_FONT : "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(path, markdownsDir) ? "italic" : "normal" }} title={tooltip}>
               {label}
             </span>
           </div>
-          {showIndicators && (isMultiSelected || hovered || forceShowIndicators || indicatorOpen) && (
+          {showIndicators && active && !(tight && indicatorLevel === "green" && !forceShowIndicators) && (
             <span
               ref={indicatorButtonRef}
               onClick={(e) => { e.stopPropagation(); if (indicatorButtonRef.current) { const r = indicatorButtonRef.current.getBoundingClientRect(); setIndicatorPos({ bottom: window.innerHeight - r.top + 8, centerX: r.left + r.width / 2 }); setIndicatorOpen(o => !o); } }}
@@ -147,7 +152,7 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
               )}
             </span>
           )}
-          {(isMultiSelected || hovered || forceShowIndicators || indicatorOpen) && (
+          {!tight && active && (
             <span
               ref={menuTriggerRef}
               onClick={(e) => { e.stopPropagation(); onAddToSelection(path); setMenuOpen(o => !o); }}

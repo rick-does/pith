@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import type { FileNode } from "../types";
 import { fetchMarkdown } from "../api";
 import { basename, fullPath, isExternal } from "../treeHelpers";
-import { LINE, COL_W, CHILD_INDENT, GAP } from "./SortableItemConstants";
+import { LINE, CHILD_INDENT, ROW_GAP, ROW_H, TIGHT_GAP, TIGHT_INDENT, TIGHT_ROW_H, TIGHT_FONT } from "./SortableItemConstants";
 
 function RenameInput({ currentPath, onCommit, onCancel }: {
   currentPath: string;
@@ -33,30 +33,30 @@ function RenameInput({ currentPath, onCommit, onCancel }: {
   );
 }
 
-function ConnectorLines({ depth, ancestors, isLast }: { depth: number; ancestors: boolean[]; isLast: boolean }) {
+function ConnectorLines({ depth, ancestors, isLast, gap = ROW_GAP, indent = CHILD_INDENT }: { depth: number; ancestors: boolean[]; isLast: boolean; gap?: number; indent?: number }) {
   if (depth === 0) return null;
   return (
     <div style={{ display: "flex", flexShrink: 0, alignSelf: "stretch" }}>
       {ancestors.map((hasMore, i) => (
-        <div key={i} style={{ width: `${CHILD_INDENT}px`, flexShrink: 0, position: "relative" }}>
+        <div key={i} style={{ width: `${indent}px`, flexShrink: 0, position: "relative" }}>
           {hasMore && (
             <div style={{
-              position: "absolute", left: `${CHILD_INDENT / 2}px`,
-              top: `-${GAP}px`, bottom: `-${GAP}px`,
+              position: "absolute", left: `${indent / 2}px`,
+              top: `-${gap}px`, bottom: `-${gap}px`,
               width: 0, borderLeft: `1px solid ${LINE}`,
             }} />
           )}
         </div>
       ))}
-      <div style={{ width: `${CHILD_INDENT}px`, flexShrink: 0, position: "relative" }}>
+      <div style={{ width: `${indent}px`, flexShrink: 0, position: "relative" }}>
         <div style={{
-          position: "absolute", left: `${CHILD_INDENT / 2}px`,
-          top: `-${GAP}px`, bottom: isLast ? "50%" : `-${GAP}px`,
+          position: "absolute", left: `${indent / 2}px`,
+          top: `-${gap}px`, bottom: isLast ? "50%" : `-${gap}px`,
           width: 0, borderLeft: `1px solid ${LINE}`,
         }} />
         <div style={{
-          position: "absolute", left: `${CHILD_INDENT / 2}px`, top: "50%",
-          width: `${CHILD_INDENT / 2}px`, height: 0, borderTop: `1px solid ${LINE}`,
+          position: "absolute", left: `${indent / 2}px`, top: "50%",
+          width: `${indent / 2}px`, height: 0, borderTop: `1px solid ${LINE}`,
         }} />
       </div>
     </div>
@@ -90,9 +90,10 @@ export interface ItemProps {
   frontmatterIssueMap?: Record<string, boolean>;
   templateIssueMap?: Record<string, boolean>;
   showIndicators?: boolean;
+  tight?: boolean;
 }
 
-export function SortableItem({ node, depth, isLast, ancestors, selectedPath, titleMode, onSelect, onOpen, onDelete, onRename, onCreateChild, onCopyToChild, expanded, toggleExpand, overId, activeId, activeLabel, dragDeltaX, showTopIndicator, currentProject, markdownsDir, yamlDir, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators }: ItemProps) {
+export function SortableItem({ node, depth, isLast, ancestors, selectedPath, titleMode, onSelect, onOpen, onDelete, onRename, onCreateChild, onCopyToChild, expanded, toggleExpand, overId, activeId, activeLabel, dragDeltaX, showTopIndicator, currentProject, markdownsDir, yamlDir, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, tight }: ItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: node.path });
   const [renaming, setRenaming] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -104,6 +105,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
   const [childError, setChildError] = useState("");
   const childInputRef = useRef<HTMLInputElement>(null);
   const menuTriggerRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [indicatorPos, setIndicatorPos] = useState<{ bottom: number; centerX: number } | null>(null);
   const indicatorButtonRef = useRef<HTMLSpanElement>(null);
@@ -119,6 +121,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
     if (!menuPos) return;
     const handler = (e: MouseEvent) => {
       if (menuTriggerRef.current?.contains(e.target as Node)) return;
+      if (menuRef.current?.contains(e.target as Node)) return;
       setMenuPos(null);
     };
     document.addEventListener("mousedown", handler);
@@ -163,28 +166,34 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
     : undefined;
 
   const mi: CSSProperties = { padding: "7px 14px", fontSize: "13px", fontWeight: "normal", cursor: "pointer", color: "#666", whiteSpace: "nowrap" };
-  const connectorWidth = (ancestors.length + 1) * CHILD_INDENT;
+  const gap = tight ? TIGHT_GAP : ROW_GAP;
+  const indent = tight ? TIGHT_INDENT : CHILD_INDENT;
+  const rowH = tight ? TIGHT_ROW_H : ROW_H;
+  const vPad = tight ? 2 : 5;
+  const connectorWidth = (ancestors.length + 1) * indent;
+  const borderColor = dropAction === "nest" ? "#4caf50" : (!tight || dropAction) ? "#1a6fa8" : "transparent";
 
   return (
-    <div ref={setNodeRef} style={{ transform: (isDragging || depth > 1 || activeId !== null) ? undefined : txStr, transition: (isDragging || depth > 1 || activeId !== null) ? undefined : transition ?? undefined, margin: `${GAP}px 0` }}>
+    <div ref={setNodeRef} style={{ transform: (isDragging || depth > 1 || activeId !== null) ? undefined : txStr, transition: (isDragging || depth > 1 || activeId !== null) ? undefined : transition ?? undefined, margin: `${gap}px 0` }}>
       {showTopIndicator && (
-        <div style={{ height: "40px" }} />
+        <div style={{ height: `${rowH}px` }} />
       )}
       <div style={{ display: "flex", alignItems: "stretch", opacity: isDragging ? 0 : 1 }}>
-        <ConnectorLines depth={depth} ancestors={ancestors} isLast={isLast} />
+        <ConnectorLines depth={depth} ancestors={ancestors} isLast={isLast} gap={gap} indent={indent} />
         <div style={{ minWidth: 0, position: "relative", zIndex: menuPos !== null || indicatorPos !== null ? 50 : undefined }}>
           <div
             {...attributes} {...listeners}
             style={{
-              display: "inline-flex", alignItems: "stretch",
+              display: "inline-flex", alignItems: "stretch", verticalAlign: "top",
               width: "2.5in", overflow: "visible",
-              background: isSelected && dropAction !== "nest" ? "#e8f4fd" : hovered ? "#f0f6ff" : "#fff",
-              border: `1.5px solid ${dropAction === "nest" ? "#4caf50" : "#1a6fa8"}`,
+              background: isSelected && dropAction !== "nest" ? "#e8f4fd" : tight ? (hovered ? "#e8f4fd" : "#f0f6ff") : hovered ? "#f0f6ff" : "#fff",
+              border: `1.5px solid ${borderColor}`,
               boxShadow: isSelected && dropAction !== "nest" ? "inset 5px 0 0 0 #1a6fa8" : "none",
-              borderRadius: "6px", cursor: "pointer", userSelect: "none",
+              borderRadius: tight ? "4px" : "6px", cursor: "pointer", userSelect: "none",
               outline: dropAction === "nest" ? "2px solid #4caf5066" : "none",
               outlineOffset: "1px",
             }}
+            onContextMenu={tight ? (e) => { e.preventDefault(); onSelect(node.path); setMenuPos({ top: e.clientY, left: e.clientX }); } : undefined}
             onClick={(e) => {
               if (e.altKey) { const r = e.currentTarget.getBoundingClientRect(); setPreviewPos({ top: r.top, left: r.right + 12 }); fetchMarkdown(currentProject, node.path).then(setPreviewContent).catch(() => {}); return; }
               if (clickTimerRef.current) {
@@ -201,9 +210,9 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => { setHovered(false); setPreviewContent(null); }}
           >
-            <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `5px ${showIndicators ? "45px" : "31px"} 5px 12px`, position: "relative" }}>
+            <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `${vPad}px ${showIndicators ? "45px" : tight ? "12px" : "31px"} ${vPad}px 12px`, position: "relative" }}>
               {hasChildren ? (
-                <span onClick={(e) => { e.stopPropagation(); toggleExpand(node.path); }} style={{ width: "16px", flexShrink: 0, marginTop: "-5px", marginBottom: "-5px", marginRight: "3px", paddingTop: "5px", paddingBottom: "5px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span onClick={(e) => { e.stopPropagation(); toggleExpand(node.path); }} style={{ width: "16px", flexShrink: 0, marginTop: `-${vPad}px`, marginBottom: `-${vPad}px`, marginRight: "3px", paddingTop: `${vPad}px`, paddingBottom: `${vPad}px`, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                   <svg width="9" height="13" viewBox="0 0 11 16" fill="none" stroke="#888" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}><polyline points="2,2 9,8 2,14"/></svg>
                 </span>
               ) : (
@@ -217,13 +226,13 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                 />
               ) : (
                 <span
-                  style={{ fontSize: "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(node.path, markdownsDir) ? "italic" : "normal" }}
+                  style={{ fontSize: tight ? TIGHT_FONT : "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(node.path, markdownsDir) ? "italic" : "normal" }}
                   title={tooltip}
                 >
                   {label}
                 </span>
               )}
-              {showIndicators && (
+              {showIndicators && !(tight && indicatorLevel === "green") && (
                 <span
                   ref={indicatorButtonRef}
                   onClick={(e) => { e.stopPropagation(); if (indicatorPos) { setIndicatorPos(null); } else if (indicatorButtonRef.current) { const r = indicatorButtonRef.current.getBoundingClientRect(); setIndicatorPos({ bottom: window.innerHeight - r.top + 8, centerX: r.left + r.width / 2 }); } }}
@@ -257,24 +266,27 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                   )}
                 </span>
               )}
-              <span
-                ref={menuTriggerRef}
-                onClick={(e) => { e.stopPropagation(); onSelect(node.path); if (menuPos) { setMenuPos(null); } else if (menuTriggerRef.current) { const r = menuTriggerRef.current.getBoundingClientRect(); setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 }); } }}
-                style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}
-              >
-                &#8942;
-                {menuPos !== null && (
-                  <div onClick={(e) => e.stopPropagation()} style={{ position: "fixed", top: menuPos.top, left: menuPos.left, zIndex: 200, background: "#fff", border: "1px solid #d0e8f7", borderRadius: "8px", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", minWidth: "150px", overflow: "hidden" }}>
-                    <div style={mi} onClick={() => { onOpen(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>View/Edit</div>
-                    <div style={mi} onClick={() => { setMenuPos(null); setTimeout(() => setRenaming(true), 0); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Rename</div>
-                    <div style={mi} onClick={() => { setAddingChild(true); setChildName(""); setChildError(""); setMenuPos(null); setTimeout(() => childInputRef.current?.focus(), 50); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>New sub-page</div>
-                    <div style={mi} onClick={() => { onCopyToChild(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Copy to new sub-page</div>
-                    <div style={{ ...mi, color: "#c00" }} onClick={() => { onDelete(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#fff5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Delete</div>
-                  </div>
-                )}
-              </span>
+              {!tight && (
+                <span
+                  ref={menuTriggerRef}
+                  onClick={(e) => { e.stopPropagation(); onSelect(node.path); if (menuPos) { setMenuPos(null); } else if (menuTriggerRef.current) { const r = menuTriggerRef.current.getBoundingClientRect(); setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 }); } }}
+                  style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}
+                >
+                  &#8942;
+                </span>
+              )}
             </div>
           </div>
+
+          {menuPos !== null && (
+            <div ref={menuRef} onClick={(e) => e.stopPropagation()} style={{ position: "fixed", top: menuPos.top, left: menuPos.left, zIndex: 200, background: "#fff", border: "1px solid #d0e8f7", borderRadius: "8px", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", minWidth: "150px", overflow: "hidden" }}>
+              <div style={mi} onClick={() => { onOpen(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>View/Edit</div>
+              <div style={mi} onClick={() => { setMenuPos(null); setTimeout(() => setRenaming(true), 0); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Rename</div>
+              <div style={mi} onClick={() => { setAddingChild(true); setChildName(""); setChildError(""); setMenuPos(null); setTimeout(() => childInputRef.current?.focus(), 50); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>New sub-page</div>
+              <div style={mi} onClick={() => { onCopyToChild(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Copy to new sub-page</div>
+              <div style={{ ...mi, color: "#c00" }} onClick={() => { onDelete(node.path); setMenuPos(null); }} onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#fff5f5"; }} onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = ""; }}>Delete</div>
+            </div>
+          )}
 
           {previewContent && previewPos && !isDragging && !renaming && (
             <div style={{
@@ -314,24 +326,26 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
       </div>
 
       {(dropAction === "sibling" || dropAction === "unnest") && (
-        <div style={{ height: "40px", marginLeft: `${connectorWidth}px`, marginTop: `${GAP}px` }} />
+        <div style={{ height: `${rowH}px`, marginLeft: `${connectorWidth}px`, marginTop: `${gap}px` }} />
       )}
 
       {dropAction === "nest" && activeId && (
-        <div style={{ display: "flex", alignItems: "center", marginTop: `${GAP}px`, opacity: 0.4 }}>
+        <div style={{ display: "flex", alignItems: "center", marginTop: `${gap}px`, opacity: 0.4 }}>
           <ConnectorLines
             depth={depth + 1}
             ancestors={[...ancestors, !isLast]}
             isLast={!(hasChildren && isExpanded)}
+            gap={gap}
+            indent={indent}
           />
           <div style={{
             display: "inline-flex", alignItems: "center",
-            width: "2.5in", padding: "5px 12px",
-            border: "1.5px solid #1a6fa8", borderRadius: "6px",
+            width: "2.5in", padding: `${vPad}px 12px`,
+            border: "1.5px solid #1a6fa8", borderRadius: tight ? "4px" : "6px",
             background: "#e8f4fd",
           }}>
             <span style={{ width: "16px", marginRight: "3px", flexShrink: 0 }} />
-            <span style={{ fontSize: "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
+            <span style={{ fontSize: tight ? TIGHT_FONT : "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
               {activeLabel}
             </span>
           </div>
@@ -367,6 +381,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
             frontmatterIssueMap={frontmatterIssueMap}
             templateIssueMap={templateIssueMap}
             showIndicators={showIndicators}
+            tight={tight}
           />
         ))
       )}

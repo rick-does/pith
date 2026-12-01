@@ -123,3 +123,4 @@ Click **⋮ → Settings** on the project chip. Available options:
 - **Labels** — toggle between showing file titles or filenames on chips. Persists across sessions.
 - **Hide/Show status indicators** — toggles the status dot on each chip (link validation and template compliance). Persists across sessions.
 - **Hide/Show new project file** — controls whether new projects are seeded with a Getting Started file.
+- **Use tight/normal chips for this project** — switches this project's file chips between the normal layout and a denser one. Saved per project. See [Tight chips](hierarchy.md#tight-chips).

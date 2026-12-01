@@ -57,6 +57,19 @@ After flattening, the menu item changes to **Restore hierarchy**. Click it to br
 
 Click the icon next to any file that has children to expand or collapse it. See [Keyboard Shortcuts](keyboard-shortcuts.md) for the full list of navigation keys.
 
+## Tight chips
+
+For projects with many files, switch to a denser layout: click **⋮ → Settings → Use tight chips for this project**. The setting is saved per project; choose **Use normal chips for this project** to switch back. New projects start with normal chips.
+
+Tight chips apply to file chips in the hierarchy and the Unlinked pane. The project chip and the Unlinked chip don't change. In tight mode:
+
+- Chips are shorter, with smaller text, less space between rows, and a smaller indent for each level
+- Chips have no visible border and a light background. A border appears on the chip you're dragging and on the chip you're dropping onto — blue to drop it as a sibling, green to drop it as a child
+- There's no **⋮** button on file chips. **Right-click** a file chip to open its menu
+- Status indicators appear only when there's a problem (⚠). A file with no issues shows nothing. See [Link Validation](link-validation.md)
+
+Wherever these docs say to click **⋮** on a file chip, right-click the chip instead when tight chips are on.
+
 ## File chip labels and tooltips
 
 The **Labels** setting (⋮ → Settings) controls whether chips show the file title or the filename. Whichever mode is active, hover over any chip to show the full file path. In filename mode, the tooltip also includes the title above the path.
