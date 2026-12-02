@@ -11,4 +11,4 @@ Build wheel: `python build_pkg.py && python -m build`
 
 pywebview standalone (dev): `python app.py`
 
-No test suite. CI only checks `/health` and `/api/projects` endpoints.
+Backend tests: `pip install -r backend/requirements-dev.txt`, then `python -m pytest backend/tests` (runs against a temporary home directory; never touches `~/.pith`). CI runs them, then checks the `/health` and `/api/projects` endpoints.

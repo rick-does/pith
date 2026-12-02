@@ -62,10 +62,10 @@ On first run the script installs all dependencies and builds the frontend — th
 
 ## First use
 
-PiTH opens to the **Documentation** project by default. After that, it remembers the last project you had open. See [Managing Projects](projects.md) for how to create and switch between projects.
+The first time you run PiTH, no project is open. PiTH shows buttons to create a project, or you can drop a folder of `.md` files into `~/pith-projects/` and it appears within a few seconds. After that, PiTH remembers the last project you had open. See [Projects](projects.md) for how to create and switch between projects.
 
-Your projects are stored in `~/.pith/projects/` by default. You can add additional project roots from the project menu to store projects anywhere on your machine.
+A project is one folder of markdown files, its markdowns folder. The folder can be anywhere on your machine. PiTH keeps the project's hierarchy and settings in `~/.pith/projects/<project>/`, not in your folder.
 
-PiTH watches the `markdowns/` folder for changes every 3 seconds. If you add, rename, or delete files outside the app, the changes are picked up automatically.
+PiTH checks the markdowns folder for changes every 3 seconds. If you add, rename, or delete files outside the app, the changes are picked up automatically.
 
 The **?** button in the header opens this documentation in your browser at any time.

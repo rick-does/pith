@@ -60,7 +60,7 @@ export default function ImageBrowser({ project, editorOpen, selectedPath, onInse
 
   const handleInsert = (name: string) => {
     const depth = selectedPath ? selectedPath.split("/").length - 1 : 0;
-    const prefix = "../".repeat(depth + 1);
+    const prefix = "../".repeat(depth);
     onInsert(`![](${prefix}images/${encodeURIComponent(name)})`);
     onClose();
   };

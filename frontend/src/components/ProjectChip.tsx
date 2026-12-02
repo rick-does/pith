@@ -40,11 +40,12 @@ export interface ProjectChipProps {
   onToggleNewProjectFile: () => void;
   tight: boolean;
   onToggleTight: (enabled: boolean) => Promise<void>;
-  onQuickOpenYaml: () => void;
+  onQuickOpenYaml?: () => void;
   onEditProjectPaths: () => void;
+  onOpenArchived: () => void;
 }
 
-export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, templatesOn, onToggleTemplates, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, tight, onToggleTight, onQuickOpenYaml, onEditProjectPaths }: ProjectChipProps) {
+export default function ProjectChip({ currentProject, currentProjectTitle, currentProjectPath, recentProjects, titleMode, setTitleMode, onSwitchProject, onNewProject, onOpenProject, onArchiveProject, onOpenProjectMd, onCreateFile, onAddFileFromMd, onOpenYaml, onEditTemplate, onCheckCompliance, templatesOn, onToggleTemplates, onValidateLinks, onExportHtml, onReport, hasHierarchyBackup, onFlattenHierarchy, onRestoreHierarchy, showIndicators, onToggleIndicators, showNewProjectFile, onToggleNewProjectFile, tight, onToggleTight, onQuickOpenYaml, onEditProjectPaths, onOpenArchived }: ProjectChipProps) {
 
 
 
@@ -237,6 +238,11 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
                       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
                       onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
                     >Add Existing File</div>
+                    <div style={{ ...menuItem }}
+                      onClick={() => { onOpenArchived(); setMenuOpen(false); setFileSubmenuOpen(false); }}
+                      onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
+                      onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
+                    >Archived files…</div>
                   </div>
                 )}
               </div>
@@ -251,11 +257,13 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
                 <span style={flyoutArrow}>&#9656;</span>
                 {yamlSubmenuOpen && (
                   <div style={submenuStyle}>
+                    {onQuickOpenYaml && (
                     <div style={{ ...menuItem }}
                       onClick={() => { onQuickOpenYaml(); setMenuOpen(false); setYamlSubmenuOpen(false); }}
                       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}
                       onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
                     >Quick open YAML…</div>
+                    )}
                     <div style={{ ...menuItem }}
                       onClick={() => { onOpenYaml(); setMenuOpen(false); setYamlSubmenuOpen(false); }}
                       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = "#f5f5f5"; }}

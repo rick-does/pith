@@ -3,6 +3,7 @@ export interface FileNode {
   title: string;
   order: number;
   children?: FileNode[];
+  missing?: boolean;
 }
 
 export interface CollectionStructure {
@@ -18,12 +19,17 @@ export interface ProjectInfo {
   name: string;
   title: string;
   archived?: boolean;
+  available?: boolean;
   templates?: boolean;
   tight?: boolean;
   markdowns_dir?: string;
   yaml_dir?: string;
+  path_base?: string;
+  tree_owned?: boolean;
   yaml_exists?: boolean;
 }
+
+export const isUsableProject = (p: ProjectInfo) => !p.archived && p.available !== false;
 
 export type OverlayType = "editor" | "yaml" | "project-md" | null;
 

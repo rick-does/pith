@@ -7,6 +7,7 @@ class FileNode(BaseModel):
     title: str
     order: int = 0
     children: list[FileNode] = []
+    missing: bool = False
     extra: dict = Field(default_factory=dict, exclude=True)
 
 

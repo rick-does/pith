@@ -18,6 +18,7 @@ import {
   fetchProjectMd, saveProjectMd,
   fetchCollection, saveCollection, fetchMarkdown, saveMarkdown, fetchCollectionYaml,
   fetchOrphans, saveUnlinked, createFile, archiveFile, renameFile,
+  fetchIncomingLinks, rewriteLinks,
   fetchTemplate, saveTemplate,
   fetchTemplateList, fetchTemplateCompliance, applyTemplate, batchApplyTemplate, useFileAsTemplate,
   validateProjectLinks, validateFileLinks,
@@ -31,8 +32,11 @@ import {
   openViewerWindow,
 } from "./api";
 import type { CollectionStructure, FileInfo, FileNode, ProjectInfo, EditorTab, OverlayType } from "./types";
+import { isUsableProject } from "./types";
+import ConfirmDialog from "./components/ConfirmDialog";
+import ArchivedFilesDialog from "./components/ArchivedFilesDialog";
 import type { TemplateComplianceItem, FileLinkReport, BrokenLink } from "./api";
-import { insertAsLastChild, reorder, basename, fullPath } from "./treeHelpers";
+import { insertAsLastChild, reorder, basename, fullPath, isExternal } from "./treeHelpers";
 
 const LAST_FILE_KEY = "pith_selected_file";
 
@@ -102,6 +106,10 @@ export default function App() {
   const [editProjectPathsOpen, setEditProjectPathsOpen] = useState(false);
   const [addFileDialogOpen, setAddFileDialogOpen] = useState(false);
   const [quickOpenYamlOpen, setQuickOpenYamlOpen] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [filesOutside, setFilesOutside] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [linkPrompt, setLinkPrompt] = useState<{ oldPath: string; newPath: string; files: string[] } | null>(null);
 
   // Refs that the hook and tab handlers share
   const editorContentRef = useRef(editorContent);
@@ -186,6 +194,7 @@ export default function App() {
     (async () => {
       try {
         const [cfg, ps, prefs] = await Promise.all([fetchConfig(), listProjects(), fetchPrefs()]);
+        setFilesOutside(cfg.files_outside_markdowns_dir === true);
         if (prefs && typeof prefs === "object") {
           setTemplatePrefs(prev => ({
             apply_fm: "apply_fm" in prefs ? Boolean(prefs.apply_fm) : prev.apply_fm,
@@ -197,7 +206,7 @@ export default function App() {
           if ("editor_theme" in prefs && typeof prefs.editor_theme === "string") setEditorTheme(prefs.editor_theme);
           if ("show_new_project_file" in prefs) setShowNewProjectFile(Boolean(prefs.show_new_project_file));
         }
-        const activeProjects = ps.filter((p: ProjectInfo) => !p.archived);
+        const activeProjects = ps.filter(isUsableProject);
         const recents: string[] = cfg.recent_projects ?? [];
         setProjects(activeProjects);
         setRecentProjectNames(recents);
@@ -278,7 +287,7 @@ export default function App() {
       try {
         await discoverProjects();
         const ps = await listProjects();
-        const active = ps.filter((p: ProjectInfo) => !p.archived);
+        const active = ps.filter(isUsableProject);
         setProjects(active);
         const activeNames = new Set(active.map((p: ProjectInfo) => p.name));
         setRecentProjectNames(prev => prev.filter(n => activeNames.has(n)));
@@ -316,7 +325,7 @@ export default function App() {
     setProjects(prev => prev.filter(p => p.name !== name));
     await archiveProject(name);
     const ps = await listProjects();
-    const activeProjects = ps.filter((p: ProjectInfo) => !p.archived);
+    const activeProjects = ps.filter(isUsableProject);
     setProjects(activeProjects);
     if (name === currentProject) {
       setCurrentProject(null);
@@ -439,14 +448,14 @@ export default function App() {
     if (!currentProject) return;
     await setProjectTemplates(currentProject, enabled);
     const ps = await listProjects();
-    setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+    setProjects(ps.filter(isUsableProject));
   }, [currentProject]);
 
   const handleToggleTight = useCallback(async (enabled: boolean) => {
     if (!currentProject) return;
     await setProjectTight(currentProject, enabled);
     const ps = await listProjects();
-    setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+    setProjects(ps.filter(isUsableProject));
   }, [currentProject]);
 
   const handleShowLinkReport = useCallback(async () => {
@@ -611,8 +620,18 @@ export default function App() {
   }, [currentProject, collection]);
 
   const handleDeleteFile = useCallback(async (path: string) => {
+    setPendingDelete(path);
+  }, []);
+
+  const confirmDeleteFile = useCallback(async (path: string) => {
+    setPendingDelete(null);
     if (!currentProject) return;
-    const { archived_as } = await archiveFile(currentProject, path);
+    try {
+      await archiveFile(currentProject, path);
+    } catch (e: any) {
+      window.alert(e.message ?? "Failed to delete file");
+      return;
+    }
     const tabToClose = tabsRef.current.find(t => t.path === path);
     if (tabToClose) {
       const next = tabsRef.current.filter(t => t.path !== path);
@@ -637,7 +656,6 @@ export default function App() {
       setSelectedPath(null);
     }
     await loadCollection(currentProject);
-    window.alert(archived_as ? `"${path}" is now archived` : `"${path}" removed from this project`);
   }, [currentProject, selectedPath, loadCollection]);
 
   const handleCreateChildFile = useCallback(async (parentPath: string, filename: string) => {
@@ -684,16 +702,43 @@ export default function App() {
     if (!currentProject) return;
     let name = newName.trim().replace(/ /g, "-");
     if (!name.endsWith(".md")) name += ".md";
-    const { new_path } = await renameFile(currentProject, oldPath, name);
+    let new_path: string;
+    try {
+      ({ new_path } = await renameFile(currentProject, oldPath, name));
+    } catch (e: any) {
+      window.alert(e.message ?? "Failed to rename file");
+      return;
+    }
     if (selectedPath === oldPath) setSelectedPath(new_path);
     setTabs(prev => prev.map(t => t.path === oldPath ? { ...t, path: new_path } : t));
     await loadCollection(currentProject);
+    const incoming = await fetchIncomingLinks(currentProject, oldPath).catch(() => []);
+    if (incoming.length > 0) setLinkPrompt({ oldPath, newPath: new_path, files: incoming.map(i => i.path) });
   }, [currentProject, selectedPath, loadCollection]);
+
+  const confirmRewriteLinks = useCallback(async () => {
+    const prompt = linkPrompt;
+    setLinkPrompt(null);
+    if (!currentProject || !prompt) return;
+    try {
+      await rewriteLinks(currentProject, prompt.oldPath, prompt.newPath);
+    } catch (e: any) {
+      window.alert(e.message ?? "Failed to update links");
+    }
+    const openTabs = tabsRef.current.filter(t => prompt.files.includes(t.path) && t.content === t.savedContent);
+    for (const t of openTabs) {
+      const fresh = await fetchMarkdown(currentProject, t.path).catch(() => null);
+      if (fresh === null) continue;
+      setTabs(prev => prev.map(p => p.id === t.id ? { ...p, content: fresh, savedContent: fresh } : p));
+      if (t.id === activeTabIdRef.current) { setEditorContent(fresh); setSavedContent(fresh); }
+    }
+    refreshBrokenLinks(currentProject);
+  }, [currentProject, linkPrompt, refreshBrokenLinks]);
 
   const handleRefresh = useCallback(async () => {
     if (!currentProject) return;
     const ps = await listProjects();
-    setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+    setProjects(ps.filter(isUsableProject));
     await loadCollection(currentProject);
   }, [currentProject, loadCollection]);
 
@@ -702,14 +747,14 @@ export default function App() {
     try {
       const { project_name } = await quickOpenYaml(yamlPath);
       const ps = await listProjects();
-      setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+      setProjects(ps.filter(isUsableProject));
       await handleSwitchProject(project_name);
     } catch {}
   }, [handleSwitchProject]);
 
   const overlayOpen = overlayType !== null;
   const currentMarkdownsDir = projects.find(p => p.name === currentProject)?.markdowns_dir || undefined;
-  const currentYamlDir = projects.find(p => p.name === currentProject)?.yaml_dir || undefined;
+  const currentYamlDir = projects.find(p => p.name === currentProject)?.path_base || undefined;
   const templatesOn = projects.find(p => p.name === currentProject)?.templates === true;
   const tightOn = projects.find(p => p.name === currentProject)?.tight === true;
 
@@ -826,8 +871,9 @@ export default function App() {
             onToggleNewProjectFile: handleToggleNewProjectFile,
             tight: tightOn,
             onToggleTight: handleToggleTight,
-            onQuickOpenYaml: () => setQuickOpenYamlOpen(true),
+            onQuickOpenYaml: filesOutside ? () => setQuickOpenYamlOpen(true) : undefined,
             onEditProjectPaths: () => setEditProjectPathsOpen(true),
+            onOpenArchived: () => setArchivedOpen(true),
           }}
         />
       </div>
@@ -917,14 +963,14 @@ export default function App() {
               viMode={viMode}
               onViModeChange={setViMode}
               onSave={async (_path, content) => { await saveProjectMd(currentProject, content); }}
-              onSaved={async () => { const ps = await listProjects(); setProjects(ps.filter((p: ProjectInfo) => !p.archived)); }}
+              onSaved={async () => { const ps = await listProjects(); setProjects(ps.filter(isUsableProject)); }}
               onRename={async (_oldName, newName) => {
                 const dirName = newName.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
                 if (!dirName || dirName === currentProject) return;
                 try {
                   await renameProject(currentProject, dirName);
                   const ps = await listProjects();
-                  setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+                  setProjects(ps.filter(isUsableProject));
                   setRecentProjectNames(prev => prev.map(n => n === currentProject ? dirName : n));
                   setCurrentProject(dirName);
                   setLastProject(dirName).catch(() => {});
@@ -1030,9 +1076,10 @@ export default function App() {
       {newProjectOpen && (
         <NewProjectDialog
           currentProject={currentProject}
+          allowYaml={filesOutside}
           onCreated={async (dirName) => {
             const ps = await listProjects();
-            setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+            setProjects(ps.filter(isUsableProject));
             await handleSwitchProject(dirName);
             setNewProjectOpen(false);
           }}
@@ -1054,10 +1101,11 @@ export default function App() {
       {editProjectPathsOpen && currentProject && (
         <EditProjectPathsDialog
           project={currentProject}
+          allowYaml={filesOutside}
           onSaved={async (newName) => {
             setEditProjectPathsOpen(false);
             const ps = await listProjects();
-            setProjects(ps.filter((p: ProjectInfo) => !p.archived));
+            setProjects(ps.filter(isUsableProject));
             if (newName !== currentProject) {
               setRecentProjectNames(prev => prev.map(n => n === currentProject ? newName : n));
               await handleSwitchProject(newName);
@@ -1073,6 +1121,7 @@ export default function App() {
         <AddFileDialog
           currentProject={currentProject}
           markdownsDir={currentMarkdownsDir}
+          allowReference={filesOutside}
           onAdded={() => { setAddFileDialogOpen(false); handleRefresh(); }}
           onClose={() => setAddFileDialogOpen(false)}
         />
@@ -1083,6 +1132,79 @@ export default function App() {
           onOpen={handleQuickOpenYaml}
           onClose={() => setQuickOpenYamlOpen(false)}
         />
+      )}
+
+      {pendingDelete !== null && (() => {
+        const name = basename(pendingDelete);
+        const findNode = (nodes: FileNode[]): FileNode | null => {
+          for (const n of nodes) {
+            if (n.path === pendingDelete) return n;
+            const f = findNode(n.children ?? []);
+            if (f) return f;
+          }
+          return null;
+        };
+        const node = findNode(collection.root);
+        const treeOwned = projects.find(p => p.name === currentProject)?.tree_owned !== false;
+        let title = "Delete file";
+        let message = `Move "${name}" to the _archive folder? You can restore it later from File → Archived files.`;
+        let confirmLabel = "Archive";
+        if (node?.missing) {
+          title = "Remove missing file";
+          message = `"${name}" no longer exists on disk. Remove it from the hierarchy?`;
+          confirmLabel = "Remove";
+        } else if (isExternal(pendingDelete, currentMarkdownsDir) || !treeOwned) {
+          title = "Remove file";
+          message = `Remove "${name}" from this project? The file itself is not changed.`;
+          confirmLabel = "Remove";
+        }
+        return (
+          <ConfirmDialog
+            title={title}
+            message={message}
+            confirmLabel={confirmLabel}
+            danger
+            onConfirm={() => confirmDeleteFile(pendingDelete)}
+            onCancel={() => setPendingDelete(null)}
+          />
+        );
+      })()}
+
+      {linkPrompt !== null && (
+        <ConfirmDialog
+          title="Update links?"
+          message={`${linkPrompt.files.length} file${linkPrompt.files.length !== 1 ? "s" : ""} link to the old name. Update ${linkPrompt.files.length !== 1 ? "them" : "it"} to point to "${basename(linkPrompt.newPath)}"?`}
+          details={linkPrompt.files}
+          confirmLabel="Update links"
+          cancelLabel="Skip"
+          onConfirm={confirmRewriteLinks}
+          onCancel={() => setLinkPrompt(null)}
+        />
+      )}
+
+      {archivedOpen && currentProject && (
+        <ArchivedFilesDialog
+          project={currentProject}
+          onRestored={() => loadCollection(currentProject)}
+          onClose={() => setArchivedOpen(false)}
+        />
+      )}
+
+      {!currentProject && !newProjectOpen && !openProjectOpen && (
+        <div style={{ position: "fixed", top: "40%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 50, background: "#fff", border: "1px solid #d0e8f7", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.08)", padding: "24px 28px", maxWidth: 440, textAlign: "center" }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: "#1a3a5c", marginBottom: 8 }}>No project open</div>
+          <div style={{ fontSize: 13, color: "#666", marginBottom: 18, lineHeight: 1.5 }}>
+            A project is a folder of markdown files. Create one, open an existing one, or drop a folder of <code>.md</code> files into <code>~/pith-projects</code> and it appears here within a few seconds.
+          </div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+            <button onClick={() => setNewProjectOpen(true)}
+              style={{ padding: "7px 16px", border: "none", borderRadius: 4, background: "#1a6fa8", color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>New project</button>
+            {projects.length > 0 && (
+              <button onClick={() => setOpenProjectOpen(true)}
+                style={{ padding: "7px 16px", border: "1px solid #b3d9f7", borderRadius: 4, background: "#e8f4fd", color: "#1a6fa8", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Open project…</button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

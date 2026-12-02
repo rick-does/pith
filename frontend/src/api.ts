@@ -30,7 +30,7 @@ export async function openImagesFolder(project: string): Promise<void> {
   if (!r.ok) throw new Error("Failed to open images folder");
 }
 
-export async function fetchConfig(): Promise<{ recent_projects: string[]; prefs: Record<string, unknown>; active_project?: string | null }> {
+export async function fetchConfig(): Promise<{ recent_projects: string[]; prefs: Record<string, unknown>; active_project?: string | null; files_outside_markdowns_dir?: boolean }> {
   const r = await fetch(`${BASE}/config`);
   if (!r.ok) throw new Error("Failed to fetch config");
   return r.json();
@@ -222,6 +222,33 @@ export async function deleteFile(project: string, path: string): Promise<void> {
 export async function archiveFile(project: string, path: string): Promise<{ archived_as: string | null }> {
   const r = await fetch(`${BASE}/projects/${project}/archive-markdown/${encPath(path)}`, { method: "POST" });
   if (!r.ok) throw new Error("Failed to archive file");
+  return r.json();
+}
+
+export interface ArchivedFile { path: string; restore_to: string; exists: boolean; }
+
+export async function listArchivedFiles(project: string): Promise<ArchivedFile[]> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(project)}/archived`);
+  if (!r.ok) throw new Error("Failed to list archived files");
+  return r.json();
+}
+
+export async function restoreArchivedFile(project: string, path: string): Promise<{ path: string }> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(project)}/restore-archived/${encPath(path)}`, { method: "POST" });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    throw new Error(err.detail ?? "Failed to restore file");
+  }
+  return r.json();
+}
+
+export async function rewriteLinks(project: string, oldPath: string, newPath: string): Promise<{ count: number }> {
+  const r = await fetch(`${BASE}/projects/${encodeURIComponent(project)}/links/rewrite`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ old_path: oldPath, new_path: newPath }),
+  });
+  if (!r.ok) throw new Error("Failed to update links");
   return r.json();
 }
 

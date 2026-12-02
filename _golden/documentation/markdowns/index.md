@@ -8,11 +8,11 @@ PiTH is a visual editor for collections of Markdown files. You drag and drop fil
 
 ## The problem
 
-If you maintain a documentation site built with a static site generator — MkDocs, Docusaurus, Jekyll, or similar — you know the problem. Every time you add a page, rename a file, or reorganize a section, you have to open a config file and edit it by hand. With dozens of files this is tedious. With hundreds, it becomes a source of insidious errors.
+A folder of markdown files has no structure beyond file names. As it grows, it gets harder to see which notes belong together, what order they go in, and which ones you've never placed anywhere.
 
 ## What PiTH does
 
-PiTH maintains a hierarchy for your markdown files and you interact with it visually: drag files to [reorder and nest them](hierarchy.md), and promote [unlinked files](unlinked-files.md) into the tree. The hierarchy lives in a YAML file — PiTH can create one, or you can point it at an existing file (`mkdocs.yml`, a custom nav config, anything) and PiTH reads and writes it in place without changing its format.
+PiTH keeps a hierarchy for a folder of markdown files, and you work with it visually: drag files to [reorder and nest them](hierarchy.md), and promote [unlinked files](unlinked-files.md) into the tree. PiTH stores the hierarchy in its own YAML file, kept out of your folder.
 
 Opening a file launches a multi-tab editor with a live rendered preview, vi keybindings, and syntax highlighting. Mermaid diagram code blocks render as actual diagrams in the preview. Multiple files can be open simultaneously as tabs; they persist across sessions.
 
@@ -22,9 +22,9 @@ PiTH also includes:
 - [Internal link validation](link-validation.md) — scan for broken links project-wide or per file
 - [Frontmatter template management](frontmatter.md) — optional per project: define expected YAML keys, check compliance, and batch-update files
 - [File structure templates](editing.md#template) — define required headings; new files are pre-populated automatically
-- [Quick Open YAML](projects.md#quick-open-yaml) — point PiTH at any `mkdocs.yml`, custom nav config, or YAML with markdown paths and start working immediately
+- [HTML/PDF export](import-export.md) — the whole project as one document, in hierarchy order
 
-Projects point to files wherever they already live — PiTH stores only lightweight metadata in `~/.pith/projects/` and never moves your files unless you ask it to. See [Managing Projects](projects.md).
+A project is one folder of markdown files, wherever it already lives. PiTH stores only lightweight metadata in `~/.pith/projects/`. See [Projects](projects.md).
 
 ## How this documentation works
 

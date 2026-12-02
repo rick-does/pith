@@ -4,11 +4,11 @@ Title: Projects
 
 # Projects
 
-A project is a named set of markdown files with its own hierarchy stored in a YAML file. You can have as many projects as you like and switch between them freely.
+A project is one folder of markdown files, called its markdowns folder, plus a hierarchy that arranges them. You can have as many projects as you like and switch between them freely.
 
 ## How projects work
 
-Each project stores a small amount of metadata in `~/.pith/projects/<project-name>/` — a pointer to where your markdowns live, a pointer to the hierarchy YAML, and a pointer to the project's template. Your actual markdown files stay wherever you put them; PiTH never moves or copies them unless you explicitly ask it to.
+All of a project's files live in its markdowns folder, including files in subfolders. Each project stores a small amount of metadata in `~/.pith/projects/<project-id>/`: where the markdowns folder is, the hierarchy (`tree.yaml`), and which template the project uses. Your markdown files stay where they are. PiTH moves a file only when you archive or rename it, and moves the folder only when you change its location in **Edit project paths**.
 
 ## The project chip
 
@@ -18,33 +18,27 @@ The orange chip at the top of the hierarchy pane shows the current project name.
 
 1. Click **⋮** on the project chip
 2. Click **Projects → New project**
-3. Enter a project title and a project metadata directory name (auto-derived from the title; you can edit it independently)
-4. Optionally browse to a **markdowns directory** — the folder where your `.md` files live or will live. If  blank, PiTH creates a directory at `~/pith-projects/<project-name>/markdowns`.
-5. Optionally browse to a **YAML file** — an existing `.yaml` or `.yml` file to use as the project's hierarchy. See [Using an existing YAML](#using-an-existing-yaml) below.
-6. Click **Create**
+3. Enter a project title
+4. Optionally browse to a **markdowns folder**: the folder where your `.md` files live or will live. If you leave it blank, PiTH creates `~/pith-projects/<project-id>/markdowns`.
+5. Click **Create**
 
-If a project with that metadata directory name already exists, PiTH shows an error and creates nothing; change the name and click **Create** again.
+If you pick a folder that already has `.md` files, they appear in the [Unlinked pane](unlinked-files.md), ready for you to arrange.
+
+The project ID is made from the title and names the project's metadata folder. To change it, click **Advanced**. If a project with that ID already exists, PiTH shows an error, opens **Advanced**, and creates nothing. Change the ID and click **Create** again.
 
 New projects start with templates off. See [Turning templates on or off](frontmatter.md#turning-templates-on-or-off).
 
-PiTH creates the markdowns directory if it does not exist. If you selected a YAML file, PiTH uses it as the working hierarchy and reads whatever format it finds. If you did not select a YAML file, PiTH creates a new `tree.yaml` in `~/.pith/projects/<name>/`.
-
-### Using an existing YAML
-
-If you already have a YAML file that describes your file structure — a `mkdocs.yml`, a custom nav config, or any YAML with a list of `.md` paths — you can point PiTH directly at it when creating a project. PiTH reads the file, builds the hierarchy from it, and writes any changes back to the same file in the original format. Your file structure, formatting, and any extra fields per entry are preserved.
-
-When you select a YAML file first, PiTH suggests `<yaml-dir>/markdowns/` as the markdowns directory — this is where new files are created. You can accept the suggestion or browse to any other location.
+PiTH creates the markdowns folder if it does not exist, and keeps the project's `tree.yaml` in `~/.pith/projects/<project-id>/`.
 
 ## Auto-discovery
 
-PiTH automatically picks up any directory you place inside `~/pith-projects/` — no dialog required. PiTH scans that folder every few seconds and registers any new directory that contains at least one `.md` file.
+PiTH automatically picks up any folder you place inside `~/pith-projects/`, with no dialog required. PiTH scans that location every few seconds and registers any new folder that contains at least one `.md` file.
 
-In both cases, new files are always created in a `markdowns/` subdirectory inside the dropped directory — PiTH creates it if it does not exist.
+- The folder you dropped becomes the project's markdowns folder, so existing files and new files live in the same place.
+- Its files start in the [Unlinked pane](unlinked-files.md).
+- PiTH keeps the hierarchy in `~/.pith/projects/<project-id>/`, not in your folder. A YAML file in the folder is ignored and left untouched.
 
-- If the directory contains a YAML file, PiTH uses it as the hierarchy.
-- If there is no YAML file, PiTH creates a `tree.yaml` in the directory and populates it with the `.md` files it finds.
-
-The project appears in the Projects flyout automatically once discovered. It takes the directory name as its project name (e.g. a folder called `my-docs` becomes the project `my-docs`). You can rename it or change any of its paths via **Edit project paths**.
+The project appears in the Projects flyout automatically once discovered. It takes the folder name as its project ID (e.g. a folder called `my-docs` becomes the project `my-docs`, or `my-docs-2` if that ID is taken). You can rename it or move its folder via **Edit project paths**.
 
 ## Switching projects
 
@@ -56,16 +50,17 @@ The **Projects** flyout shows the five most recently opened projects. Click any 
 
 Archived projects are hidden by default. Click **Archived** at the bottom to expand the list; each archived project has a **Restore** button.
 
+If a project's markdowns folder can't be found, for example because it's on a drive that isn't connected, the project stays registered. It disappears from the Projects flyout, and **Open project…** lists it greyed out with "folder not found". Reconnect the folder and it comes back, or click **Remove** to remove the project from PiTH. Your files are not touched.
+
 ## Editing project paths
 
 To change any of a project's core settings, click **⋮ → Projects → Edit project paths**. The dialog lets you update:
 
-- **Project title** — the display name shown in the chip and project lists
-- **Project metadata directory name** — the internal ID used for the metadata folder; renaming this renames `~/.pith/projects/<name>/`
-- **Markdowns directory** — where new files live; if the new path does not exist and the old one does, PiTH moves the directory
-- **YAML file** — the hierarchy file; if the new path does not exist and the old one does, PiTH moves the file
+- **Project title**: the display name shown in the chip and project lists
+- **Project ID**: names the metadata folder; changing it renames `~/.pith/projects/<project-id>/`
+- **Markdowns folder**: if the new path does not exist, PiTH moves the current folder and all its files there. If it already exists, PiTH uses it as the project's folder and moves nothing. When you change this field, the dialog explains which will happen, and you click **Save** a second time to confirm.
 
-Click **Save** to apply. If the directory name changed, PiTH reloads to show the new name.
+Click **Save** to apply. If the ID changed, PiTH reloads to show the new name.
 
 ## Renaming a project
 
@@ -85,7 +80,7 @@ If you want to keep a project registered but hidden from the flyout, use **Open 
 
 ## Missing YAML file
 
-If a project's hierarchy YAML file is deleted from disk while the project is still registered, PiTH shows a red **"YAML file not found"** message below the project chip. Hover over it for instructions. Use **Edit project paths** to point the project at a new or restored YAML file, or remove the project from the Projects flyout.
+If a project's `tree.yaml` is deleted from disk while the project is still registered, PiTH shows a red **"YAML file not found"** message below the project chip. Hover over it for instructions. Restore the file, or remove the project from the Projects flyout.
 
 ## Adding files from another directory
 
@@ -93,28 +88,17 @@ To add markdown files from outside the current project:
 
 1. Click **⋮** on the project chip
 2. Click **File → Add Existing File**
-3. Browse to the directory containing the files (PiTH remembers where you last browsed)
-4. Select or deselect files (all are selected by default)
-5. Choose whether to reference the files in place or copy them (see below)
-6. Click **Add**
+3. Browse to the folder containing the files (PiTH remembers where you last browsed)
+4. Select the files you want
+5. Click **Add**
 
-**Reference in place (default):** Files appear in the Unlinked pane as external references. PiTH tracks the original file wherever it lives. The file chip text appears in italics to indicate it lives outside the project's markdowns directory. Archiving or removing the reference does not touch the file on disk.
+PiTH copies the files into the project's markdowns folder, and they appear in the Unlinked pane. The originals are not changed. If a file with the same name already exists, PiTH appends an index (e.g. `notes-1.md`, `notes-2.md`).
 
-**Copy to project:** Check **Copy to current project** to copy the files into the project's markdowns directory instead. If a file with the same name already exists, an index PiTH appends an index (e.g. `notes-1.md`, `notes-2.md`).
-
-PiTH warns you and disables the Add button if you navigate into the project's own markdowns directory — files there are already tracked by the project automatically.
+PiTH warns you and disables the Add button if you navigate into the project's own markdowns folder, because files there are already part of the project.
 
 ## Viewing the hierarchy file
 
 To see the raw YAML for the current project's hierarchy, click **⋮ → YAML → View YAML**. This is a read-only view.
-
-## Quick Open YAML
-
-If you have a YAML file you want to open with PiTH right now — without going through the New Project dialog — use **⋮ → YAML → Quick open YAML…**. Browse to the `.yaml` or `.yml` file and click **Open**.
-
-PiTH creates a project automatically with an auto-generated memorable name (e.g. `573-witty-finch`) and points its hierarchy at the file you selected. New files are always created in a `markdowns/` folder next to the YAML file — PiTH creates the folder if it does not exist. PiTH reads and writes the original YAML file in place without copying or moving it.
-
-If a project already points at the same YAML file, PiTH reopens that project instead of creating a duplicate.
 
 ## Settings
 
@@ -122,5 +106,5 @@ Click **⋮ → Settings** on the project chip. Available options:
 
 - **Labels** — toggle between showing file titles or filenames on chips. Persists across sessions.
 - **Hide/Show status indicators** — toggles the status dot on each chip (link validation and template compliance). Persists across sessions.
-- **Hide/Show new project file** — controls whether new projects are seeded with a Getting Started file.
+- **Hide/Show new project file** — controls whether new projects are seeded with a Getting Started file. PiTH only adds it to an empty or newly created markdowns folder, never to a folder that already has `.md` files.
 - **Use tight/normal chips for this project** — switches this project's file chips between the normal layout and a denser one. Saved per project. See [Tight chips](hierarchy.md#tight-chips).

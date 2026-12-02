@@ -4,7 +4,13 @@ Title: Link Validation
 
 # Link Validation
 
-PiTH detects broken internal links across all files in a project. An internal link is any markdown link that points to another file. External links (starting with `http://` or `https://`) are not checked.
+PiTH detects broken internal links across all files in a project. An internal link is any markdown link that points to another file. These are not checked:
+
+- links with a scheme, such as `https://`, `mailto:` or `ftp:`
+- links to an anchor in the same file (`#section`)
+- links inside code blocks or inline code
+
+Encoded characters such as `%20` are decoded before checking. A link starting with `/` is treated as relative to the project's markdowns folder.
 
 ## Status indicators on chips
 

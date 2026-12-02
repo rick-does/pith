@@ -6,6 +6,7 @@ from ..config import (
     load_config,
     save_config,
     push_recent_project,
+    files_outside_markdowns_dir,
     CONFIG_DIR,
 )
 from ..utils import (
@@ -29,6 +30,7 @@ async def get_config():
         "recent_projects": recents,
         "active_project": cfg.get("active_project"),
         "prefs": cfg.get("prefs", {}),
+        "files_outside_markdowns_dir": files_outside_markdowns_dir(),
     }
 
 

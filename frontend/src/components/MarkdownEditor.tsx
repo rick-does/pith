@@ -248,11 +248,14 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function Markdown
               components={{
                 img({ src, alt, ...props }) {
                   let resolved = src;
-                  if (project && src) {
-                    if (src.startsWith("../images/")) {
-                      resolved = `/api/projects/${project}/image/${src.slice("../images/".length)}`;
-                    } else if (src.startsWith("images/")) {
-                      resolved = `/api/projects/${project}/image/${src.slice("images/".length)}`;
+                  if (project && src && !/^[a-zA-Z][a-zA-Z0-9+.-]*:|^\//.test(src)) {
+                    const parts = path.split("/").slice(0, -1);
+                    for (const seg of src.split("/")) {
+                      if (seg === "..") parts.pop();
+                      else if (seg !== ".") parts.push(seg);
+                    }
+                    if (parts[0] === "images" && parts.length > 1) {
+                      resolved = `/api/projects/${project}/image/${parts.slice(1).join("/")}`;
                     }
                   }
                   return <img src={resolved} alt={alt} {...props} style={{ maxWidth: "100%" }} />;

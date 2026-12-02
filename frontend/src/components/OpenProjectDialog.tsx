@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { listProjects, restoreProject } from "../api";
+import { listProjects, restoreProject, deleteProject } from "../api";
 import type { ProjectInfo } from "../types";
 
 interface Props {
@@ -21,6 +21,11 @@ export default function OpenProjectDialog({ currentProject, onOpen, onClose }: P
   const handleRestore = async (name: string) => {
     await restoreProject(name);
     setProjects(prev => prev.map(p => p.name === name ? { ...p, archived: false } : p));
+  };
+
+  const handleRemove = async (name: string) => {
+    await deleteProject(name);
+    setProjects(prev => prev.filter(p => p.name !== name));
   };
 
   const q = query.toLowerCase();
@@ -53,7 +58,27 @@ export default function OpenProjectDialog({ currentProject, onOpen, onClose }: P
             <div style={{ padding: "20px", color: "#999", fontSize: 13, textAlign: "center" }}>No projects found.</div>
           )}
 
-          {active.map(p => (
+          {active.map(p => p.available === false ? (
+            <div key={p.name} style={{ ...rowStyle, background: "transparent", cursor: "default" }}
+              title="The markdowns folder can't be found. Reconnect the drive or folder, or remove the project from PiTH (your files are not touched).">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, color: "#999", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {p.title} <span style={{ fontSize: 11, color: "#c0392b" }}>— folder not found</span>
+                </div>
+                {p.markdowns_dir && (
+                  <div style={{ fontSize: 11, color: "#bbb", fontFamily: "monospace", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 }}>
+                    {p.markdowns_dir}
+                  </div>
+                )}
+              </div>
+              <span
+                onClick={() => handleRemove(p.name)}
+                style={{ fontSize: 11, color: "#c0392b", border: "1px solid #f0c0b8", borderRadius: 3, padding: "2px 8px", cursor: "pointer", flexShrink: 0 }}
+                onMouseEnter={e => (e.currentTarget as HTMLSpanElement).style.background = "#fff5f5"}
+                onMouseLeave={e => (e.currentTarget as HTMLSpanElement).style.background = "transparent"}
+              >Remove</span>
+            </div>
+          ) : (
             <div key={p.name}
               style={{ ...rowStyle, background: p.name === currentProject ? "#e8f4fd" : "transparent" }}
               onClick={() => { onOpen(p.name); onClose(); }}

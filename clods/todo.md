@@ -2,7 +2,6 @@
 
 ## Open
 
-- [ ] Investigate New Project dialog regression (suspected from Edit Project Paths work)
 
 ## Done (this session)
 

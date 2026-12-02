@@ -3,6 +3,7 @@ import { createProject, saveProjectMd, browseStartDir, browseDirs } from "../api
 
 interface Props {
   currentProject: string | null;
+  allowYaml: boolean;
   onCreated: (dirName: string) => Promise<void>;
   onClose: () => void;
 }
@@ -14,10 +15,11 @@ function joinPath(dir: string, name: string): string {
   return dir.replace(/[\\/]+$/, "") + sep + name;
 }
 
-export default function NewProjectDialog({ currentProject, onCreated, onClose }: Props) {
+export default function NewProjectDialog({ currentProject, allowYaml, onCreated, onClose }: Props) {
   const [title, setTitle] = useState("");
   const [dir, setDir] = useState("");
   const [dirEdited, setDirEdited] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState("");
 
   const [mdPath, setMdPath] = useState("");
@@ -119,11 +121,12 @@ export default function NewProjectDialog({ currentProject, onCreated, onClose }:
     const dirName = dir.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
     if (!dirName || dirName === "." || dirName === "..") { setError("Invalid project name"); return; }
     try {
-      await createProject(dirName, mdPath.trim() || undefined, yamlFile.trim() || undefined);
+      await createProject(dirName, mdPath.trim() || undefined, allowYaml ? (yamlFile.trim() || undefined) : undefined);
       if (title.trim()) await saveProjectMd(dirName, `# ${title.trim()}\n`);
       await onCreated(dirName);
     } catch (e: any) {
       setError(e.message ?? "Failed to create project");
+      setShowAdvanced(true);
     }
   };
 
@@ -248,15 +251,8 @@ export default function NewProjectDialog({ currentProject, onCreated, onClose }:
                 style={{ ...inputStyle, width: "100%" }} />
             </div>
             <div>
-              <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Project metadata directory name</div>
-              <input value={dir} onChange={e => handleDirChange(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
-                placeholder="my-documentation"
-                style={{ ...inputStyle, width: "100%", fontFamily: "monospace" }} />
-            </div>
-            <div>
               <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
-                Markdowns directory <span style={{ color: "#aaa" }}>(optional)</span>
+                Markdowns folder <span style={{ color: "#aaa" }}>(optional — holds all of the project's .md files)</span>
                 {mdSuggested && <span style={{ color: "#aaa", marginLeft: 6 }}>— suggested, browse to change</span>}
               </div>
               <div style={{ display: "flex", gap: 6 }}>
@@ -270,6 +266,7 @@ export default function NewProjectDialog({ currentProject, onCreated, onClose }:
                 <button onClick={() => openBrowser("markdowns")} style={browseBtn}>Browse</button>
               </div>
             </div>
+            {allowYaml && (
             <div>
               <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
                 YAML file <span style={{ color: "#aaa" }}>(optional)</span>
@@ -280,6 +277,24 @@ export default function NewProjectDialog({ currentProject, onCreated, onClose }:
                   style={{ ...inputStyle, fontFamily: "monospace" }} />
                 <button onClick={() => openBrowser("yaml")} style={browseBtn}>Browse</button>
               </div>
+            </div>
+            )}
+            <div>
+              <span onClick={() => setShowAdvanced(s => !s)}
+                style={{ fontSize: 12, color: "#1a6fa8", cursor: "pointer", userSelect: "none" }}>
+                {showAdvanced ? "▾" : "▸"} Advanced
+              </span>
+              {showAdvanced && (
+                <div style={{ marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
+                    Project ID <span style={{ color: "#aaa" }}>(made from the title; names the project's settings folder)</span>
+                  </div>
+                  <input value={dir} onChange={e => handleDirChange(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
+                    placeholder="my-documentation"
+                    style={{ ...inputStyle, width: "100%", fontFamily: "monospace" }} />
+                </div>
+              )}
             </div>
           </div>
         </div>

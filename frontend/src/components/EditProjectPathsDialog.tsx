@@ -3,6 +3,7 @@ import { fetchProjectPaths, fetchProjectMd, updateProjectPaths, saveProjectMd, r
 
 interface Props {
   project: string;
+  allowYaml: boolean;
   onSaved: (newName: string) => Promise<void>;
   onClose: () => void;
 }
@@ -20,10 +21,12 @@ function extractTitle(content: string): string {
   return m ? m[1].trim() : "";
 }
 
-export default function EditProjectPathsDialog({ project, onSaved, onClose }: Props) {
+export default function EditProjectPathsDialog({ project, allowYaml, onSaved, onClose }: Props) {
   const [title, setTitle] = useState("");
   const [dir, setDir] = useState(project);
   const [mdPath, setMdPath] = useState("");
+  const [originalMdPath, setOriginalMdPath] = useState("");
+  const [confirmingMove, setConfirmingMove] = useState(false);
   const [yamlFile, setYamlFile] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -39,6 +42,7 @@ export default function EditProjectPathsDialog({ project, onSaved, onClose }: Pr
     Promise.all([fetchProjectPaths(project), fetchProjectMd(project)])
       .then(([paths, md]) => {
         setMdPath(paths.markdowns_dir);
+        setOriginalMdPath(paths.markdowns_dir);
         setYamlFile(paths.tree_yaml);
         setTitle(extractTitle(md));
       })
@@ -69,6 +73,7 @@ export default function EditProjectPathsDialog({ project, onSaved, onClose }: Pr
     const chosen = selectedDir ?? browserPath;
     if (!chosen) return;
     setMdPath(chosen);
+    setConfirmingMove(false);
     setSelectedDir(null);
     setBrowserTarget(null);
   };
@@ -78,10 +83,14 @@ export default function EditProjectPathsDialog({ project, onSaved, onClose }: Pr
     setBrowserTarget(null);
   };
 
+  const normDir = (p: string) => p.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
   const handleSubmit = async () => {
     const newDir = dir.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
-    if (!newDir) { setError("Project metadata directory name is required"); return; }
+    if (!newDir) { setError("Project ID is required"); return; }
     if (!mdPath.trim() || !yamlFile.trim()) { setError("Both path fields are required"); return; }
+    if (!confirmingMove && normDir(mdPath) !== normDir(originalMdPath)) { setConfirmingMove(true); return; }
+    setConfirmingMove(false);
     try {
       let currentName = project;
       if (newDir !== project) {
@@ -180,19 +189,20 @@ export default function EditProjectPathsDialog({ project, onSaved, onClose }: Pr
                   style={{ ...inputStyle, width: "100%" }} />
               </div>
               <div>
-                <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Project metadata directory name</div>
+                <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Project ID <span style={{ color: "#aaa" }}>(names the project's settings folder)</span></div>
                 <input value={dir} onChange={e => { setDir(e.target.value); setError(""); }}
                   onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
                   style={{ ...inputStyle, width: "100%", fontFamily: "monospace" }} />
               </div>
               <div>
-                <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Markdowns directory</div>
+                <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Markdowns folder</div>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <input value={mdPath} onChange={e => { setMdPath(e.target.value); setError(""); }}
+                  <input value={mdPath} onChange={e => { setMdPath(e.target.value); setError(""); setConfirmingMove(false); }}
                     style={{ ...inputStyle, fontFamily: "monospace" }} />
                   <button onClick={() => openBrowser("markdowns")} style={browseBtn}>Browse</button>
                 </div>
               </div>
+              {allowYaml && (
               <div>
                 <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>YAML file</div>
                 <div style={{ display: "flex", gap: 6 }}>
@@ -201,9 +211,33 @@ export default function EditProjectPathsDialog({ project, onSaved, onClose }: Pr
                   <button onClick={() => openBrowser("yaml")} style={browseBtn}>Browse</button>
                 </div>
               </div>
+              )}
             </div>
           )}
         </div>
+        {confirmingMove && (() => {
+          const leaf = (p: string) => p.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+          const shorten = (p: string) => {
+            const t = p.trim().replace(/[\\/]+$/, "");
+            const sep = t.includes("\\") ? "\\" : "/";
+            const parts = t.split(/[\\/]/);
+            return parts.length > 4 ? [parts[0], "…", ...parts.slice(-2)].join(sep) : t;
+          };
+          const pathLine: React.CSSProperties = { fontFamily: "monospace", fontSize: 11, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+          return (
+            <div style={{ margin: "10px 20px 0", padding: "8px 12px", background: "#fff8e6", border: "1px solid #f0d58c", borderRadius: 4, fontSize: 12, color: "#5c4a12", lineHeight: 1.5 }}>
+              <div>
+                PiTH will move the folder <b>{leaf(originalMdPath)}</b> and all its files to <b>{leaf(mdPath)}</b>.
+                If <b>{leaf(mdPath)}</b> already exists, PiTH uses it as the project's folder instead and moves nothing.
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 8, margin: "6px 0" }}>
+                <span>From</span><span style={pathLine} title={originalMdPath}>{shorten(originalMdPath)}</span>
+                <span>To</span><span style={pathLine} title={mdPath.trim()}>{shorten(mdPath)}</span>
+              </div>
+              <div>Click <b>Save</b> again to continue.</div>
+            </div>
+          );
+        })()}
         {error && <div style={{ padding: "8px 20px 0", color: "#c0392b", fontSize: 12 }}>{error}</div>}
         <div style={{ padding: "12px 20px", display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <button onClick={onClose} style={{ padding: "6px 16px", border: "1px solid #ccc", borderRadius: 4, background: "#f5f5f5", cursor: "pointer", fontSize: 13 }}>Cancel</button>

@@ -6,11 +6,9 @@
 [![PyPI](https://img.shields.io/pypi/v/pith-md)](https://pypi.org/project/pith-md/)
 [![Release](https://img.shields.io/github/v/release/rick-does/pith)](https://github.com/rick-does/pith/releases/latest)
 
-A visual markdown workspace for people who work with large collections of `.md` files.
+A lightweight, local workspace for managing folders of `.md` files.
 
-If you've ever maintained a documentation site and found yourself hand-editing a YAML nav file, a `sidebars.js`, or a custom sidebar config every time you added, renamed, or reorganized a page — this tool is for you.
-
-**PiTH** gives you a visual, drag-and-drop interface for organizing markdown files into a hierarchy. The hierarchy lives in a `tree.yaml` that can be anywhere on your filesystem — point PiTH at your existing files instead of moving them. PiTH reads and writes MkDocs `nav:` configs, custom YAML, and its own format, preserving whatever structure and extra fields your file already has.
+**PiTH** gives you a visual, drag-and-drop interface for organizing a folder of markdown files into a hierarchy, plus an editor with live preview, search, link checking, and readability analysis. Point PiTH at a folder you already have; it keeps the hierarchy in its own `tree.yaml` under `~/.pith/`, out of your folder.
 
 ## Features
 
@@ -19,7 +17,8 @@ If you've ever maintained a documentation site and found yourself hand-editing a
 - **Visual hierarchy** — drag and drop files to reorder and nest them; keyboard shortcuts for fine-grained control; optional tight chip layout per project for large doc sets
 - **Unlinked file management** — files not in the hierarchy surface automatically; rubber-band, shift-click, and ctrl-click multi-select; multi-drag to hierarchy
 - **Flatten / restore** — flatten the tree to start fresh; restore the saved hierarchy if you change your mind
-- **Multiple projects** — switch between doc sets without losing your place; quick access to the last 5 opened, full searchable list via Open Project; edit a project's title, directory name, markdowns location, and YAML path at any time via Edit Project Paths
+- **Safe file operations** — delete asks first and archives the file, with an Archived files view to restore it; renames never overwrite another file and offer to update links that point to the old name
+- **Multiple projects** — switch between folders without losing your place; quick access to the last 5 opened, full searchable list via Open Project; change a project's title, ID, or folder location at any time via Edit Project Paths
 
 ### Edit and analyze
 
@@ -29,18 +28,19 @@ If you've ever maintained a documentation site and found yourself hand-editing a
 - **Frontmatter templates** — optional per project (off by default): define expected keys, scan for compliance, batch-update files
 - **Internal link validation** — project-wide broken link scan; per-file panel that re-checks on save
 - **Full-text search** — search across all files with highlighted match context
+- **Spell check** — prose-only spell checking in the editor, with a personal dictionary
 - **Mermaid diagrams** — flowcharts, sequence diagrams, and more render live in the preview pane
 
 ### Files and export
 
-- **Point at existing files** — create a project by selecting any markdowns directory, or leave it blank and PiTH creates one for you; PiTH works with the files in place rather than copying them; drop a directory into `~/pith-projects` and PiTH picks it up automatically within seconds
-- **Add files from anywhere** — copy individual `.md` files into a project from any directory
-- **HTML/PDF export** — whole-collection export to a single document with table of contents and print CSS
+- **Use the folder you have** — a project is one folder of markdown files: pick an existing folder, or leave it blank and PiTH creates one for you; drop a folder into `~/pith-projects` and PiTH picks it up automatically within seconds
+- **Copy files in** — copy individual `.md` files into a project from any directory
+- **HTML/PDF export** — whole-collection export to a single document with table of contents, working links between sections, embedded images, and print CSS
 
 ### Local and private
 
 - Runs entirely on your machine — no cloud, no accounts, no ongoing cost
-- Your files stay where they are — PiTH stores only lightweight metadata in `~/.pith/projects/` (hierarchy pointer, template, recent projects). It never copies or moves your markdowns unless you ask it to.
+- Your files stay where they are — PiTH stores only lightweight metadata in `~/.pith/projects/` (hierarchy, template, recent projects). It moves a file only when you archive or rename it, and moves a project folder only when you change its location.
 - Available as a PyPI package or standalone executable
 
 ## Install

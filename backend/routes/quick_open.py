@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ..config import PROJECTS_META_DIR, push_recent_project
+from ..config import PROJECTS_META_DIR, files_outside_markdowns_dir, push_recent_project
 from ..names import memorable_name
 from ..utils import create_project, project_exists, get_collection_file
 
@@ -13,6 +13,8 @@ router = APIRouter()
 
 @router.post("/api/quick-open/yaml")
 async def api_quick_open_yaml(request: Request):
+    if not files_outside_markdowns_dir():
+        raise HTTPException(404, "Not available")
     data = await request.json()
     yaml_path = data.get("yaml_path", "").strip()
     if not yaml_path:

@@ -1,24 +1,32 @@
 from __future__ import annotations
 
+import base64
+import html as _html
+import mimetypes
+import re
+from pathlib import Path
+
 import frontmatter
 import markdown
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from ..models import CollectionStructure
 from ..utils import (
+    _SCHEME_RE,
     extract_title,
-    get_markdowns_dir,
     load_collection,
     project_exists,
     read_project_md_body,
+    resolve_link_target,
     safe_path,
-    save_collection,
 )
 from ..report import generate_report_html
 
 router = APIRouter()
+
+_HREF_RE = re.compile(r'(<a\s[^>]*?href=")([^"]*)(")')
+_SRC_RE = re.compile(r'(<img\s[^>]*?src=")([^"]*)(")')
 
 
 @router.get("/api/projects/{project}/html/{file_path:path}")
@@ -38,39 +46,59 @@ async def api_export_html(project: str):
     if not project_exists(project):
         raise HTTPException(404, "Project not found")
     collection = load_collection(project)
-    md_dir = get_markdowns_dir(project)
     project_title = project
     _t = extract_title(read_project_md_body(project))
     if _t:
         project_title = _t
+    project_title = _html.escape(project_title)
+
+    ordered: list[tuple] = []
+
+    def collect(nodes: list, depth: int = 0):
+        for node in sorted(nodes, key=lambda n: n.order):
+            fp = safe_path(project, node.path)
+            if fp.exists():
+                ordered.append((node, fp.resolve(), depth, f"section-{len(ordered)}"))
+            if node.children:
+                collect(node.children, depth + 1)
+
+    collect(collection.root)
+    section_of = {fp: sid for _node, fp, _depth, sid in ordered}
+
+    def rewrite_href(m: re.Match, file_dir: Path) -> str:
+        url = _html.unescape(m.group(2))
+        if not url or url.startswith("#") or _SCHEME_RE.match(url):
+            return m.group(0)
+        target = resolve_link_target(project, file_dir, url.split("#")[0].split("?")[0])
+        sid = section_of.get(target)
+        return f"{m.group(1)}#{sid}{m.group(3)}" if sid else m.group(0)
+
+    def rewrite_src(m: re.Match, file_dir: Path) -> str:
+        url = _html.unescape(m.group(2))
+        if not url or _SCHEME_RE.match(url):
+            return m.group(0)
+        target = resolve_link_target(project, file_dir, url.split("?")[0])
+        mime = mimetypes.guess_type(target.name)[0]
+        if not target.is_file() or not mime or not mime.startswith("image/"):
+            return m.group(0)
+        data = base64.b64encode(target.read_bytes()).decode("ascii")
+        return f"{m.group(1)}data:{mime};base64,{data}{m.group(3)}"
 
     toc_entries: list[dict] = []
     body_sections: list[str] = []
-    section_id = 0
-
-    def render_nodes(nodes: list, depth: int = 0):
-        nonlocal section_id
-        for node in sorted(nodes, key=lambda n: n.order):
-            fp = md_dir / node.path
-            if not fp.exists():
-                continue
-            raw = fp.read_text(encoding="utf-8")
-            post = frontmatter.loads(raw)
-            html = markdown.markdown(
-                post.content,
-                extensions=["fenced_code", "tables", "toc", "codehilite"],
-            )
-            sid = f"section-{section_id}"
-            section_id += 1
-            toc_entries.append({"title": node.title, "id": sid, "depth": depth})
-            body_sections.append(
-                f'<section id="{sid}" class="doc-section depth-{depth}">'
-                f"\n{html}\n</section>"
-            )
-            if node.children:
-                render_nodes(node.children, depth + 1)
-
-    render_nodes(collection.root)
+    for node, fp, depth, sid in ordered:
+        post = frontmatter.loads(fp.read_text(encoding="utf-8"))
+        html = markdown.markdown(
+            post.content,
+            extensions=["fenced_code", "tables", "toc", "codehilite"],
+        )
+        html = _HREF_RE.sub(lambda m: rewrite_href(m, fp.parent), html)
+        html = _SRC_RE.sub(lambda m: rewrite_src(m, fp.parent), html)
+        toc_entries.append({"title": _html.escape(node.title), "id": sid, "depth": depth})
+        body_sections.append(
+            f'<section id="{sid}" class="doc-section depth-{depth}">'
+            f"\n{html}\n</section>"
+        )
 
     toc_html = '<nav class="toc"><h2>Table of Contents</h2><ul>\n'
     for entry in toc_entries:

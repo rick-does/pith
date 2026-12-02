@@ -1,12 +1,11 @@
 from __future__ import annotations
-from .utils import get_all_md_files, get_markdowns_dir, read_project_md_body, extract_title
+from .utils import get_all_md_files, read_project_md_body, extract_title, safe_path
 from .stats import compute_stats
 from .issues import compute_issues
 from .structure import compute_structure
 
 
 def generate_report_html(project: str) -> str:
-    md_dir = get_markdowns_dir(project)
     files = sorted(f["path"] for f in get_all_md_files(project))
 
     project_title = extract_title(read_project_md_body(project)) or project
@@ -15,7 +14,7 @@ def generate_report_html(project: str) -> str:
     summary_rows: list[str] = []
 
     for rel in files:
-        fp = md_dir / rel
+        fp = safe_path(project, rel)
         if not fp.exists():
             continue
 

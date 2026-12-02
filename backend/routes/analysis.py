@@ -10,6 +10,7 @@ from ..utils import (
     load_unified_template,
     parse_frontmatter,
     project_exists,
+    rewrite_incoming_links,
     safe_path,
     save_template_by_name,
     save_unified_template,
@@ -158,6 +159,22 @@ async def api_validate_file_links(project: str, file_path: str):
     if not fp.exists():
         raise HTTPException(404, "File not found")
     return validate_file_links(project, file_path)
+
+
+@router.post("/api/projects/{project}/links/rewrite")
+async def api_rewrite_links(project: str, request: Request):
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    data = await request.json()
+    old_path = data.get("old_path", "")
+    new_path = data.get("new_path", "")
+    if not old_path or not new_path:
+        raise HTTPException(400, "old_path and new_path are required")
+    new_abs = safe_path(project, new_path)
+    if not new_abs.exists():
+        raise HTTPException(404, "File not found")
+    updated = rewrite_incoming_links(project, safe_path(project, old_path), new_abs)
+    return {"updated": updated, "count": len(updated)}
 
 
 @router.get("/api/projects/{project}/links/incoming/{file_path:path}")

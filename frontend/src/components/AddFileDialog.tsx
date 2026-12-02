@@ -4,6 +4,7 @@ import { addExternalFiles, importFiles, browseStartDir, browseDirs } from "../ap
 interface Props {
   currentProject: string;
   markdownsDir?: string;
+  allowReference: boolean;
   onAdded: () => void;
   onClose: () => void;
 }
@@ -12,7 +13,7 @@ function normPath(p: string) {
   return p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
-export default function AddFileDialog({ currentProject, markdownsDir, onAdded, onClose }: Props) {
+export default function AddFileDialog({ currentProject, markdownsDir, allowReference, onAdded, onClose }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [copyToMarkdowns, setCopyToMarkdowns] = useState(false);
   const [error, setError] = useState("");
@@ -76,7 +77,7 @@ export default function AddFileDialog({ currentProject, markdownsDir, onAdded, o
     const sep = browserPath.includes("/") ? "/" : "\\";
     const filePaths = [...selected].map(name => browserPath + sep + name);
     try {
-      if (copyToMarkdowns) {
+      if (copyToMarkdowns || !allowReference) {
         await importFiles(currentProject, filePaths);
       } else {
         await addExternalFiles(currentProject, filePaths);
@@ -102,7 +103,7 @@ export default function AddFileDialog({ currentProject, markdownsDir, onAdded, o
         </div>
         {isInsideProjectDir && (
           <div style={{ padding: "8px 20px", background: "#fff8e1", borderBottom: "1px solid #ffe082", fontSize: 12, color: "#7a5c00" }}>
-            This is the project's own folder — files here are already tracked automatically. Navigate outside the project to add external files.
+            This is the project's own folder — files here are already tracked automatically. Navigate outside the project to add files from elsewhere.
           </div>
         )}
         <div ref={scrollRef} style={{ overflowY: "auto", flex: 1, padding: "2px 0" }}>
@@ -150,10 +151,14 @@ export default function AddFileDialog({ currentProject, markdownsDir, onAdded, o
         </div>
         {error && <div style={{ padding: "8px 20px 0", color: "#c0392b", fontSize: 12 }}>{error}</div>}
         <div style={{ padding: "12px 20px", borderTop: "1px solid #e8e8e8", display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center" }}>
-          <label style={{ fontSize: 12, color: "#666", display: "flex", alignItems: "center", gap: 5, flex: 1, cursor: "pointer", userSelect: "none" }}>
-            <input type="checkbox" checked={copyToMarkdowns} onChange={e => setCopyToMarkdowns(e.target.checked)} />
-            Copy to current project
-          </label>
+          {allowReference ? (
+            <label style={{ fontSize: 12, color: "#666", display: "flex", alignItems: "center", gap: 5, flex: 1, cursor: "pointer", userSelect: "none" }}>
+              <input type="checkbox" checked={copyToMarkdowns} onChange={e => setCopyToMarkdowns(e.target.checked)} />
+              Copy to current project
+            </label>
+          ) : (
+            <span style={{ fontSize: 12, color: "#888", flex: 1 }}>Files are copied into the project's markdowns folder.</span>
+          )}
           {selected.size > 0 && !isInsideProjectDir && <span style={{ fontSize: 12, color: "#888" }}>{selected.size} file{selected.size !== 1 ? "s" : ""} selected</span>}
           <button onClick={onClose} style={{ padding: "6px 16px", border: "1px solid #ccc", borderRadius: 4, background: "#f5f5f5", cursor: "pointer", fontSize: 13 }}>Cancel</button>
           <button onClick={handleConfirm} disabled={selected.size === 0 || isInsideProjectDir} style={{ padding: "6px 16px", border: "none", borderRadius: 4, background: selected.size > 0 && !isInsideProjectDir ? "#1a6fa8" : "#a0c4e8", color: "#fff", cursor: selected.size > 0 && !isInsideProjectDir ? "pointer" : "default", fontSize: 13, fontWeight: 600 }}>Add</button>

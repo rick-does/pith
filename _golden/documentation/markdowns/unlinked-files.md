@@ -4,7 +4,7 @@ Title: Unlinked Files
 
 # Unlinked Files
 
-The **Unlinked** pane shows markdown files that are registered with the project but not yet part of the [hierarchy](hierarchy.md). This includes files you add to the markdowns directory and files added by reference when you create a project from a YAML file.
+The **Unlinked** pane shows markdown files that are registered with the project but not yet part of the [hierarchy](hierarchy.md). This includes the files already in the folder when you create a project, files you add to the markdowns folder outside PiTH, files added with **Add Existing File**, and archived files you restore.
 
 ## The Unlinked chip
 

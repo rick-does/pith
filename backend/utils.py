@@ -5,13 +5,14 @@ import os
 import re
 import shutil
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import yaml
 
 logger = logging.getLogger(__name__)
 
 from .models import FileNode, CollectionStructure
-from .config import PROJECTS_META_DIR, get_project_meta_dir, get_default_template_path, load_config
+from .config import PROJECTS_META_DIR, files_outside_markdowns_dir, get_project_meta_dir, get_default_template_path, load_config
 
 
 def _mkdocs_nav_to_nodes(nav: list, order_start: int = 0) -> list[FileNode]:
@@ -81,7 +82,7 @@ def get_markdowns_dir(project: str) -> Path:
 
 
 def get_images_dir(project: str) -> Path:
-    return get_markdowns_dir(project).parent / "images"
+    return get_markdowns_dir(project) / "images"
 
 
 def get_collection_file(project: str) -> Path:
@@ -135,15 +136,41 @@ def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template:
     return f"---\n{yaml_str}\n---\n{body}"
 
 
+def tree_is_pith_owned(project: str) -> bool:
+    try:
+        get_collection_file(project).resolve().relative_to(get_project_meta_dir(project).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def get_path_base(project: str) -> Path:
+    """Directory that relative file paths in tree.yaml and unlinked.yaml are relative to.
+    The markdowns dir when PiTH owns the tree file; the YAML's own directory otherwise."""
+    if tree_is_pith_owned(project):
+        return get_markdowns_dir(project).resolve()
+    return get_collection_file(project).parent.resolve()
+
+
+def to_stored_path(project: str, fp: Path, base: Path | None = None) -> str:
+    """Path string to store for fp: relative to the path base, or absolute when on another drive."""
+    resolved = Path(fp).resolve()
+    try:
+        return Path(os.path.relpath(resolved, base or get_path_base(project))).as_posix()
+    except ValueError:
+        return resolved.as_posix()
+
+
 def safe_path(project: str, rel_path: str) -> Path:
     if Path(rel_path).is_absolute():
         return Path(rel_path)
-    yaml_dir = get_collection_file(project).parent.resolve()
-    candidate = (yaml_dir / rel_path).resolve()
+    base = get_path_base(project)
+    candidate = (base / rel_path).resolve()
     if not candidate.exists():
-        md_candidate = (get_markdowns_dir(project).resolve() / rel_path).resolve()
-        if md_candidate.exists():
-            return md_candidate
+        for other in (get_collection_file(project).parent.resolve(), get_markdowns_dir(project).resolve()):
+            alt = (other / rel_path).resolve()
+            if alt.exists():
+                return alt
     return candidate
 
 
@@ -166,9 +193,7 @@ def list_projects() -> list[dict]:
             continue
         meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
         md_dir = get_markdowns_dir(entry.name)
-        if not md_dir.exists():
-            shutil.rmtree(entry)
-            continue
+        available = md_dir.exists()
         title = entry.name
         t = extract_title(body)
         if t:
@@ -178,10 +203,13 @@ def list_projects() -> list[dict]:
             "name": entry.name,
             "title": title,
             "archived": bool(meta.get("archived", False)),
+            "available": available,
             "templates": bool(meta.get("templates", True)),
             "tight": bool(meta.get("tight", False)),
             "markdowns_dir": str(md_dir),
             "yaml_dir": str(coll_file.parent),
+            "path_base": str(get_path_base(entry.name)),
+            "tree_owned": tree_is_pith_owned(entry.name),
             "yaml_exists": coll_file.exists(),
         })
     return result
@@ -215,6 +243,17 @@ def discover_pith_projects() -> list[str]:
         if not any(True for _ in iter_md_files(subdir)):
             continue
 
+        name = subdir.name
+        suffix = 2
+        while project_exists(name):
+            name = f"{subdir.name}-{suffix}"
+            suffix += 1
+
+        if not files_outside_markdowns_dir():
+            create_project(name, markdowns_dir=str(subdir))
+            created.append(name)
+            continue
+
         yaml_file: Path | None = None
         for suffix in (".yaml", ".yml"):
             candidates = sorted(subdir.glob(f"*{suffix}"))
@@ -237,12 +276,6 @@ def discover_pith_projects() -> list[str]:
         else:
             md_dir = str(subdir / "markdowns")
 
-        name = subdir.name
-        suffix = 2
-        while project_exists(name):
-            name = f"{subdir.name}-{suffix}"
-            suffix += 1
-
         create_project(name, markdowns_dir=md_dir, tree_yaml=str(yaml_file))
         created.append(name)
 
@@ -254,6 +287,7 @@ def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str |
     meta_dir.mkdir(parents=True, exist_ok=True)
 
     md_dir = Path(markdowns_dir) if markdowns_dir else Path.home() / "pith-projects" /name / "markdowns"
+    had_md_files = md_dir.exists() and any(True for _ in iter_md_files(md_dir))
     md_dir.mkdir(parents=True, exist_ok=True)
 
     if tree_yaml:
@@ -262,7 +296,10 @@ def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str |
         tree_file = meta_dir / "tree.yaml"
 
     if not tree_file.exists():
-        seed_new_project_guide_if_enabled(md_dir, tree_file)
+        if had_md_files:
+            tree_file.write_text("root: []\n", encoding="utf-8")
+        else:
+            seed_new_project_guide_if_enabled(md_dir, tree_file)
 
     pmd = get_project_md(name)
     if not pmd.exists():
@@ -344,14 +381,13 @@ def add_unlinked_files(project: str, paths: list[str], replace: bool = False) ->
 def iter_all_project_files(project: str):
     """Yield (fp, path_str) for every file in the project. path_str is relative to tree.yaml's parent, or absolute."""
     md_dir = get_markdowns_dir(project)
-    yaml_dir = get_collection_file(project).parent.resolve()
+    base = get_path_base(project)
     seen: set[str] = set()
     if md_dir.exists():
         for fp, _ in iter_md_files(md_dir):
             fp_res = fp.resolve()
             seen.add(str(fp_res))
-            path_str = Path(os.path.relpath(fp_res, yaml_dir)).as_posix()
-            yield fp, path_str
+            yield fp, to_stored_path(project, fp_res, base)
     for node in get_unlinked_nodes(project):
         fp = Path(node.path)
         if fp.is_absolute() and fp.exists() and fp.suffix.lower() == ".md":
@@ -384,33 +420,18 @@ def flatten_paths(nodes: list[FileNode]) -> set[str]:
 
 
 def sync_collection(project: str, collection: CollectionStructure) -> CollectionStructure:
-    md_dir = get_markdowns_dir(project)
-    yaml_dir = get_collection_file(project).parent.resolve()
-
     def sync_nodes(nodes: list[FileNode]) -> list[FileNode]:
-        result = []
         for node in nodes:
-            p = Path(node.path)
-            if p.is_absolute():
-                if p.exists():
-                    node.children = sync_nodes(node.children)
-                    result.append(node)
-                continue
-            fp = (yaml_dir / node.path).resolve()
-            if not fp.exists():
-                fp_legacy = (md_dir / node.path).resolve()
-                if fp_legacy.exists():
-                    fp = fp_legacy
-                else:
-                    continue
-            try:
-                title = extract_title(fp.read_text(encoding="utf-8"))
-            except OSError:
-                title = ""
-            node.title = title or fp.stem
+            fp = safe_path(project, node.path)
+            node.missing = not fp.exists()
+            if not node.missing:
+                try:
+                    title = extract_title(fp.read_text(encoding="utf-8"))
+                except OSError:
+                    title = ""
+                node.title = title or fp.stem
             node.children = sync_nodes(node.children)
-            result.append(node)
-        return result
+        return nodes
 
     collection.root = sync_nodes(collection.root)
     return collection
@@ -559,6 +580,15 @@ def load_collection(project: str) -> CollectionStructure:
     return sync_collection(project, collection)
 
 
+def _node_to_dict(node: FileNode) -> dict:
+    return {
+        "path": node.path,
+        "title": node.title,
+        "order": node.order,
+        "children": [_node_to_dict(c) for c in node.children],
+    }
+
+
 def save_collection(project: str, collection: CollectionStructure) -> None:
     from ruamel.yaml import YAML
 
@@ -566,7 +596,7 @@ def save_collection(project: str, collection: CollectionStructure) -> None:
     tree_file.parent.mkdir(parents=True, exist_ok=True)
 
     if not tree_file.exists():
-        data = {"root": [node.model_dump() for node in collection.root]}
+        data = {"root": [_node_to_dict(node) for node in collection.root]}
         tree_file.write_text(yaml.dump(data, default_flow_style=False), encoding="utf-8")
         if collection.root:
             backup = get_hierarchy_backup_file(project)
@@ -582,7 +612,7 @@ def save_collection(project: str, collection: CollectionStructure) -> None:
     fmt = _detect_yaml_format(existing)
 
     if fmt == "pith":
-        data = {"root": [node.model_dump() for node in collection.root]}
+        data = {"root": [_node_to_dict(node) for node in collection.root]}
         tree_file.write_text(yaml.dump(data, default_flow_style=False), encoding="utf-8")
     elif fmt == "mkdocs":
         existing["nav"] = _nodes_to_mkdocs_nav(collection.root)
@@ -601,20 +631,13 @@ def save_collection(project: str, collection: CollectionStructure) -> None:
 
 
 def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
-    yaml_dir = get_collection_file(project).parent.resolve()
-    md_dir = get_markdowns_dir(project)
+    base = get_path_base(project)
     known = flatten_paths(collection.root)
     stored = get_unlinked_nodes(project)
 
     def _resolve(path_str: str) -> Path | None:
-        p = Path(path_str)
-        if p.is_absolute():
-            return p if p.exists() else None
-        candidate = (yaml_dir / path_str).resolve()
-        if candidate.exists():
-            return candidate
-        legacy = (md_dir / path_str).resolve()
-        return legacy if legacy.exists() else None
+        fp = safe_path(project, path_str)
+        return fp.resolve() if fp.exists() else None
 
     # Migrate legacy paths and drop missing entries, deduplicating by resolved path
     seen_abs: set[str] = set()
@@ -630,10 +653,10 @@ def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
             changed = True
             continue
         seen_abs.add(abs_str)
-        try:
-            new_path = Path(os.path.relpath(fp, yaml_dir)).as_posix()
-        except ValueError:
-            new_path = abs_str
+        if Path(node.path).is_absolute() and base not in fp.parents:
+            new_path = node.path
+        else:
+            new_path = to_stored_path(project, fp, base)
         if new_path != node.path:
             node.path = new_path
             changed = True
@@ -660,29 +683,59 @@ def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
 
 
 def archive_file(project: str, rel_path: str) -> str | None:
-    md_dir = get_markdowns_dir(project)
     src = safe_path(project, rel_path)
     if Path(rel_path).is_absolute():
         return None  # external file: remove the reference, no file move
-    try:
-        get_collection_file(project).resolve().relative_to(get_project_meta_dir(project).resolve())
-    except ValueError:
+    if not tree_is_pith_owned(project):
         return None  # tree_yaml is user's own file (YAML quick-open): remove reference, no file move
-    rel = Path(rel_path)
-    archive_dir = md_dir / rel.parent / "_archive"
+    archive_dir = src.parent / "_archive"
     archive_dir.mkdir(parents=True, exist_ok=True)
-    dest = archive_dir / rel.name
+    dest = archive_dir / src.name
     dest.unlink(missing_ok=True)
     shutil.move(str(src), str(dest))
-    yaml_dir = get_collection_file(project).parent.resolve()
-    return Path(os.path.relpath(dest.resolve(), yaml_dir)).as_posix()
+    return to_stored_path(project, dest)
 
 
-def rename_file(project: str, old_path: str, new_path: str) -> None:
-    src = safe_path(project, old_path)
-    dest = safe_path(project, new_path)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+def list_archived_files(project: str) -> list[dict]:
+    md_dir = get_markdowns_dir(project)
+    if not md_dir.exists():
+        return []
+    result = []
+    for root, _dirs, files in os.walk(md_dir):
+        if Path(root).name != "_archive":
+            continue
+        for filename in sorted(files):
+            if filename.lower().endswith(".md"):
+                fp = Path(root) / filename
+                result.append({
+                    "path": fp.relative_to(md_dir).as_posix(),
+                    "restore_to": (Path(root).parent / filename).relative_to(md_dir).as_posix(),
+                    "exists": (Path(root).parent / filename).exists(),
+                })
+    return result
+
+
+def restore_archived_file(project: str, archived_rel: str) -> str:
+    md_dir = get_markdowns_dir(project).resolve()
+    src = (md_dir / archived_rel).resolve()
+    if md_dir not in src.parents or src.parent.name != "_archive" or not src.exists():
+        raise FileNotFoundError(archived_rel)
+    dest = src.parent.parent / src.name
+    if dest.exists():
+        raise FileExistsError(dest.name)
     shutil.move(str(src), str(dest))
+    if not any(src.parent.iterdir()):
+        src.parent.rmdir()
+    return to_stored_path(project, dest)
+
+
+def rename_file(project: str, old_path: str, new_name: str) -> Path:
+    src = safe_path(project, old_path)
+    dest = src.parent / Path(new_name).name
+    if dest.exists() and dest.resolve() != src.resolve():
+        raise FileExistsError(dest.name)
+    shutil.move(str(src), str(dest))
+    return dest
 
 
 def _set_project_archived(name: str, archived: bool) -> None:
@@ -815,24 +868,67 @@ def rename_project(old_name: str, new_name: str) -> None:
 
 
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
+_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]+:")
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+
+
+def _clean_link_target(raw: str) -> str:
+    """Strip <angle brackets> and a trailing "title" from a link destination."""
+    t = raw.strip()
+    if t.startswith("<"):
+        end = t.find(">")
+        return t[1:end] if end != -1 else t[1:]
+    return re.split(r"""\s+["'(]""", t, maxsplit=1)[0]
+
+
+def _iter_link_matches(content: str):
+    """Yield (line_index, match) for markdown links outside fenced code blocks and inline code spans."""
+    fence: str | None = None
+    for i, line in enumerate(content.split("\n")):
+        m = _FENCE_RE.match(line)
+        if m:
+            if fence is None:
+                fence = m.group(1)
+            elif fence == m.group(1):
+                fence = None
+            continue
+        if fence:
+            continue
+        code_spans = [(c.start(), c.end()) for c in _INLINE_CODE_RE.finditer(line)]
+        for match in LINK_RE.finditer(line):
+            if any(s <= match.start() < e for s, e in code_spans):
+                continue
+            yield i, match
+
+
+def _link_file_target(raw: str) -> str:
+    """The file part of a link destination, or '' for anchors, URLs and other schemes."""
+    t = _clean_link_target(raw)
+    if not t or t.startswith("#") or _SCHEME_RE.match(t):
+        return ""
+    return t.split("#")[0].split("?")[0]
+
+
+def resolve_link_target(project: str, file_dir: Path, target: str) -> Path:
+    t = unquote(target)
+    if t.startswith("/"):
+        return (get_markdowns_dir(project) / t.lstrip("/")).resolve()
+    return (file_dir / t).resolve()
 
 
 def extract_internal_links(content: str) -> list[dict]:
-    """Extract all markdown links from content. Returns list of {text, target, line}."""
+    """Extract all markdown links to local files from content. Returns list of {text, target, line}."""
     links = []
-    for i, line in enumerate(content.split("\n")):
-        for match in LINK_RE.finditer(line):
-            target = match.group(2)
-            if target.startswith("http://") or target.startswith("https://") or target.startswith("#"):
-                continue
-            target = target.split("#")[0].split("?")[0]
-            if not target:
-                continue
-            links.append({
-                "text": match.group(1),
-                "target": target,
-                "line": i + 1,
-            })
+    for i, match in _iter_link_matches(content):
+        target = _link_file_target(match.group(2))
+        if not target:
+            continue
+        links.append({
+            "text": match.group(1),
+            "target": target,
+            "line": i + 1,
+        })
     return links
 
 
@@ -843,13 +939,50 @@ def validate_file_links(project: str, rel_path: str) -> list[dict]:
         return []
     content = fp.read_text(encoding="utf-8")
     links = extract_internal_links(content)
-    base = fp.parent
     broken = []
     for link in links:
-        target_path = (base / link["target"]).resolve()
-        if not target_path.exists():
+        if not resolve_link_target(project, fp.parent, link["target"]).exists():
             broken.append(link)
     return broken
+
+
+def rewrite_incoming_links(project: str, old_abs: Path, new_abs: Path) -> list[str]:
+    """Point every link that resolves to old_abs at new_abs instead. Returns the paths of changed files."""
+    old_abs = old_abs.resolve()
+    new_abs = new_abs.resolve()
+    md_dir = get_markdowns_dir(project).resolve()
+    updated = []
+    for fp, path_str in iter_all_project_files(project):
+        try:
+            content = fp.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        lines = content.split("\n")
+        edits: dict[int, list] = {}
+        for i, match in _iter_link_matches(content):
+            target = _link_file_target(match.group(2))
+            if not target or resolve_link_target(project, fp.parent, target) != old_abs:
+                continue
+            if target.startswith("/"):
+                new_target = "/" + Path(os.path.relpath(new_abs, md_dir)).as_posix()
+            else:
+                try:
+                    new_target = Path(os.path.relpath(new_abs, fp.parent.resolve())).as_posix()
+                except ValueError:
+                    new_target = new_abs.as_posix()
+            if "%" in target:
+                new_target = quote(new_target)
+            edits.setdefault(i, []).append((match.start(2), match.end(2), match.group(2).replace(target, new_target, 1)))
+        if not edits:
+            continue
+        for i, spans in edits.items():
+            line = lines[i]
+            for start, end, repl in sorted(spans, reverse=True):
+                line = line[:start] + repl + line[end:]
+            lines[i] = line
+        fp.write_text("\n".join(lines), encoding="utf-8")
+        updated.append(path_str)
+    return updated
 
 
 def validate_project_links(project: str) -> list[dict]:
@@ -871,9 +1004,7 @@ def find_incoming_links(project: str, target_path: str) -> list[dict]:
     for fp, path_str in iter_all_project_files(project):
         content = fp.read_text(encoding="utf-8")
         links = extract_internal_links(content)
-        base = fp.parent
-        matching = [l for l in links if l["target"] == target_path or
-                    (base / l["target"]).resolve() == target_abs]
+        matching = [l for l in links if resolve_link_target(project, fp.parent, l["target"]) == target_abs]
         if matching:
             title = extract_title(content) or fp.stem
             results.append({"path": path_str, "title": title, "links": matching})

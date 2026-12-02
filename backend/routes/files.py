@@ -89,20 +89,16 @@ async def api_archive_markdown(project: str, file_path: str):
     # treat it as an internal file so it gets properly archived (not just dereferenced).
     if fp_norm.is_absolute():
         try:
-            from ..utils import get_collection_file
-            yaml_dir = get_collection_file(project).parent.resolve()
-            rel = fp_norm.resolve().relative_to(yaml_dir)
+            from ..utils import get_path_base
+            rel = fp_norm.resolve().relative_to(get_path_base(project))
             file_path = rel.as_posix()
             fp_norm = Path(file_path)
         except (ValueError, OSError):
             pass  # truly external
 
-    if fp_norm.is_absolute():
+    if fp_norm.is_absolute() or not safe_path(project, file_path).exists():
         archived_as = None
     else:
-        fp = safe_path(project, file_path)
-        if not fp.exists():
-            raise HTTPException(404, "File not found")
         archived_as = archive_file(project, file_path)
 
     def same_path(stored: str) -> bool:
@@ -116,7 +112,7 @@ async def api_archive_markdown(project: str, file_path: str):
     def remove_from(nodes: list[FileNode]) -> list[FileNode]:
         return [
             FileNode(
-                path=n.path, title=n.title, order=n.order,
+                path=n.path, title=n.title, order=n.order, missing=n.missing,
                 children=remove_from(n.children),
             )
             for n in nodes if not same_path(n.path)
@@ -126,6 +122,28 @@ async def api_archive_markdown(project: str, file_path: str):
     save_collection(project, collection)
     save_unlinked_nodes(project, [n for n in get_unlinked_nodes(project) if not same_path(n.path)])
     return {"path": file_path, "archived_as": archived_as}
+
+
+@router.get("/api/projects/{project}/archived")
+async def api_list_archived(project: str):
+    from ..utils import list_archived_files
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    return list_archived_files(project)
+
+
+@router.post("/api/projects/{project}/restore-archived/{file_path:path}")
+async def api_restore_archived(project: str, file_path: str):
+    from ..utils import restore_archived_file
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
+    try:
+        restored = restore_archived_file(project, file_path)
+    except FileNotFoundError:
+        raise HTTPException(404, "Archived file not found")
+    except FileExistsError as e:
+        raise HTTPException(409, f'A file named "{e}" already exists')
+    return {"path": restored}
 
 
 @router.post("/api/projects/{project}/rename/{file_path:path}")
@@ -141,14 +159,18 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
     # Load collection BEFORE renaming so sync_collection still finds the file at its old path
     collection = load_collection(project)
 
-    if is_external:
-        new_abs = old.parent / new_name
-        old.rename(new_abs)
-        resolved_new = str(new_abs)
-    else:
-        new_path = str(Path(file_path).parent / new_name)
-        rename_file(project, file_path, new_path)
-        resolved_new = new_path
+    try:
+        if is_external:
+            new_abs = old.parent / Path(new_name).name
+            if new_abs.exists() and new_abs.resolve() != old.resolve():
+                raise FileExistsError(new_abs.name)
+            old.rename(new_abs)
+            resolved_new = str(new_abs)
+        else:
+            from ..utils import to_stored_path
+            resolved_new = to_stored_path(project, rename_file(project, file_path, new_name))
+    except FileExistsError as e:
+        raise HTTPException(409, f'A file named "{e}" already exists')
 
     old_norm = Path(file_path)
 
@@ -163,7 +185,7 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
         for n in nodes:
             path = resolved_new if same_path(n.path) else n.path
             result.append(FileNode(
-                path=path, title=n.title, order=n.order,
+                path=path, title=n.title, order=n.order, missing=n.missing,
                 children=update_paths(n.children),
             ))
         return result
@@ -171,8 +193,8 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
     collection.root = update_paths(collection.root)
     save_collection(project, collection)
 
-    if is_external:
-        unlinked = get_unlinked_nodes(project)
+    unlinked = get_unlinked_nodes(project)
+    if any(same_path(n.path) for n in unlinked):
         for n in unlinked:
             if same_path(n.path):
                 n.path = resolved_new

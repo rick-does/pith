@@ -142,7 +142,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
   const brokenCount = brokenLinkMap?.[node.path] ?? 0;
   const hasFmIssue = frontmatterIssueMap?.[node.path] ?? false;
   const hasTmplIssue = templateIssueMap?.[node.path] ?? false;
-  const indicatorLevel = brokenCount > 0 ? "red" : (hasFmIssue || hasTmplIssue) ? "yellow" : "green";
+  const indicatorLevel = node.missing || brokenCount > 0 ? "red" : (hasFmIssue || hasTmplIssue) ? "yellow" : "green";
 
   const dropAction = isOver
     ? dragDeltaX > 30 ? "nest" : dragDeltaX < -30 ? "unnest" : "sibling"
@@ -199,11 +199,15 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
               if (clickTimerRef.current) {
                 clearTimeout(clickTimerRef.current);
                 clickTimerRef.current = null;
+                onSelect(node.path);
                 onOpen(node.path);
+              } else if (!isSelected) {
+                onSelect(node.path);
+                clickTimerRef.current = setTimeout(() => { clickTimerRef.current = null; }, 250);
               } else {
                 clickTimerRef.current = setTimeout(() => {
                   clickTimerRef.current = null;
-                  onSelect(isSelected ? null : node.path);
+                  onSelect(null);
                 }, 250);
               }
             }}
@@ -226,8 +230,8 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                 />
               ) : (
                 <span
-                  style={{ fontSize: tight ? TIGHT_FONT : "15px", fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(node.path, markdownsDir) ? "italic" : "normal" }}
-                  title={tooltip}
+                  style={{ fontSize: tight ? TIGHT_FONT : "15px", fontWeight: 500, color: node.missing ? "#c0392b" : "#555", textDecoration: node.missing ? "line-through" : "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isExternal(node.path, markdownsDir) ? "italic" : "normal" }}
+                  title={node.missing ? `File not found on disk\n${tooltip}\nDelete it from the menu to remove it from the hierarchy.` : tooltip}
                 >
                   {label}
                 </span>
@@ -246,22 +250,30 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                     <div style={{ position: "fixed", bottom: indicatorPos.bottom, left: indicatorPos.centerX, transform: "translateX(-50%)", zIndex: 1000, background: "#fff", border: "1px solid #d0e8f7", borderRadius: "8px", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "6px 10px", minWidth: "170px" }}>
                       <div style={{ position: "absolute", bottom: -9, left: "50%", transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", borderTop: "9px solid #d0e8f7" }} />
                       <div style={{ position: "absolute", bottom: -8, left: "50%", transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "8px solid transparent", borderRight: "8px solid transparent", borderTop: "8px solid #fff" }} />
-                      {frontmatterIssueMap && (
+                      {node.missing && (
+                      <div title="The file doesn't exist on disk" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0" }}>
+                        <span style={{ fontSize: "13px", lineHeight: 1, fontWeight: "bold", color: "#c00", userSelect: "none" }}>&#9888;</span>
+                        <span style={{ fontSize: "12px", color: "#555" }}>File not found</span>
+                      </div>
+                      )}
+                      {!node.missing && frontmatterIssueMap && (
                       <div title={hasFmIssue ? "Frontmatter is non-compliant" : "Frontmatter OK"} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0" }}>
                         {hasFmIssue ? <span style={{ fontSize: "13px", lineHeight: 1, fontWeight: "bold", color: "#cc8800", userSelect: "none" }}>&#9888;</span> : <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#3a7d44", flexShrink: 0 }} />}
                         <span style={{ fontSize: "12px", color: "#555" }}>Frontmatter</span>
                       </div>
                       )}
-                      {templateIssueMap && (
+                      {!node.missing && templateIssueMap && (
                       <div title={hasTmplIssue ? "Structure is non-compliant" : "Structure OK"} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0" }}>
                         {hasTmplIssue ? <span style={{ fontSize: "13px", lineHeight: 1, fontWeight: "bold", color: "#cc8800", userSelect: "none" }}>&#9888;</span> : <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#3a7d44", flexShrink: 0 }} />}
                         <span style={{ fontSize: "12px", color: "#555" }}>Structure</span>
                       </div>
                       )}
+                      {!node.missing && (
                       <div title={brokenCount > 0 ? `${brokenCount} broken link${brokenCount !== 1 ? "s" : ""}` : "Links OK"} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0" }}>
                         {brokenCount > 0 ? <span style={{ fontSize: "13px", lineHeight: 1, fontWeight: "bold", color: "#c00", userSelect: "none" }}>&#9888;</span> : <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#3a7d44", flexShrink: 0 }} />}
                         <span style={{ fontSize: "12px", color: "#555" }}>Links</span>
                       </div>
+                      )}
                     </div>
                   )}
                 </span>

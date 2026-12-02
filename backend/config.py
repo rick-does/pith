@@ -12,6 +12,8 @@ PROJECTS_META_DIR = CONFIG_DIR / "projects"
 TEMPLATES_DIR = CONFIG_DIR / "templates"
 DEFAULT_TEMPLATE_NAME = "default-template.md"
 
+FILES_OUTSIDE_MARKDOWNS_DIR = False
+
 _PREFS_DEFAULTS: dict = {
     "apply_fm": True,
     "remove_extra": True,
@@ -85,6 +87,10 @@ def push_recent_project(name: str) -> None:
     recents.insert(0, name)
     cfg["recent_projects"] = recents[:5]
     save_config(cfg)
+
+
+def files_outside_markdowns_dir() -> bool:
+    return FILES_OUTSIDE_MARKDOWNS_DIR
 
 
 def get_default_template_path() -> Path:

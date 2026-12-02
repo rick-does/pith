@@ -32,5 +32,5 @@ Click the **✕** button in the search panel header to close it.
 ## Notes
 
 - Search is case-insensitive
-- Search scans the full text of every `.md` file in `markdowns/`, excluding archived files
+- Search scans the full text of every `.md` file in the project's markdowns folder, including subfolders and excluding archived files
 - Search ranks results by number of matches (most matches first)

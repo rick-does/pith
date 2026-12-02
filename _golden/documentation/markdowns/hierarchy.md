@@ -29,7 +29,7 @@ Select a file chip by clicking it. The d-pad arrow buttons appear in the left ma
 
 Click **⋮** on the project chip, then **File → New file**. The file is added to the project's markdowns directory and added to the bottom of the hierarchy tree. To create a new file in the [Unlinked pane](unlinked-files.md) instead, click **⋮** on the Unlinked chip. If templates are on for the project, the file becomes an instance of the template — see [Template](editing.md#template). Otherwise the file contains only a `# Title` heading.
 
-To add a child to an existing file, click **⋮** on that file chip and choose **New sub-page**. The child is added as the last of that files children is also pre-populated from the file template if templates are on for the project.
+To add a child to an existing file, click **⋮** on that file chip and choose **New sub-page**. The child is added as the last of that file's children. If templates are on for the project, it starts as an instance of the template.
 
 To create a child that starts as a copy of the parent, choose **Copy to new sub-page**. The new file gets the parent's content with "-copy" appended to the title and filename.
 
@@ -37,15 +37,22 @@ To create a child that starts as a copy of the parent, choose **Copy to new sub-
 
 Click **⋮** on a file chip and choose **Rename** to rename it inline. Spaces are replaced with hyphens automatically. The filename on disk changes to match. You can also rename from the [editor toolbar](editing.md) — double-click the filename there.
 
+PiTH won't rename a file to a name that's already in use. It shows an error and leaves both files alone.
+
+If other files link to the file you renamed, PiTH lists them and asks whether to update their links. Click **Update links** to point them at the new name, or **Skip** to leave them as they are. Skipped links show up as [broken links](link-validation.md).
+
 ## Deleting a file
 
-Click **⋮** on a file chip and choose **Delete**. The behavior depends on what kind of project you're in and where the file lives:
+Click **⋮** on a file chip and choose **Delete**. PiTH asks you to confirm, and the dialog says what will happen:
 
-- **Standard project, file in the markdowns directory** — the file moves to `_archive/` inside the markdowns directory rather than being permanently deleted. To recover it, move it back by hand.
-- **File added by reference from outside the markdowns directory** — PiTH removes only the reference; it does not touch the file itself.
-- **Quick Open YAML project (or any project pointed at your own YAML file)** — PiTH only removes the reference from the YAML and unlinked list. It never moves the file. PiTH treats the YAML's directory as your space, not its own, so it doesn't create an `_archive/` folder there.
+- **Archive.** The file moves to an `_archive/` folder next to it rather than being permanently deleted. To bring it back, open **⋮ → File → Archived files…** and click **Restore**. The restored file appears in the [Unlinked pane](unlinked-files.md).
+- **Remove a missing file.** If the file no longer exists on disk, its chip shows in red with a line through it, and Delete just removes it from the hierarchy.
 
 The app detects file changes automatically within a few seconds.
+
+## Missing files
+
+If a file in the hierarchy is deleted or moved outside PiTH, its chip stays in place, shown in red with a line through it, along with any files nested under it. Put the file back and the chip returns to normal. To remove the entry, use **Delete**.
 
 ## Flatten and restore
 

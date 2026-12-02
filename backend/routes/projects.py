@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
+from ..config import files_outside_markdowns_dir
 from ..utils import (
     archive_project,
     create_project,
@@ -48,7 +49,7 @@ async def api_discover_projects():
 @router.post("/api/projects/import-files")
 async def api_import_files(request: Request):
     """Copy specific .md files into an existing project's markdowns dir."""
-    from ..utils import get_markdowns_dir, get_images_dir
+    from ..utils import get_markdowns_dir
     data = await request.json()
     project = data.get("project", "").strip()
     files = data.get("files", [])
@@ -60,7 +61,6 @@ async def api_import_files(request: Request):
         raise HTTPException(404, "Project not found")
     md_dir = get_markdowns_dir(project)
     md_dir.mkdir(parents=True, exist_ok=True)
-    get_images_dir(project).mkdir(exist_ok=True)
     copied = []
     for src_str in files:
         src_file = Path(src_str)
@@ -92,6 +92,8 @@ async def api_import_files(request: Request):
 @router.post("/api/projects/{name}/external-files")
 async def api_add_external_files(name: str, request: Request):
     from ..utils import add_unlinked_files, get_markdowns_dir, get_unlinked_files, load_collection, flatten_paths
+    if not files_outside_markdowns_dir():
+        raise HTTPException(404, "Not available")
     if not project_exists(name):
         raise HTTPException(404, "Project not found")
     data = await request.json()
@@ -138,6 +140,8 @@ async def api_update_project_paths(name: str, request: Request):
     tree_yaml = data.get("tree_yaml", "").strip()
     if not markdowns_dir or not tree_yaml:
         raise HTTPException(400, "markdowns_dir and tree_yaml are required")
+    if not files_outside_markdowns_dir() and Path(tree_yaml).resolve() != Path(get_project_paths(name)["tree_yaml"]).resolve():
+        raise HTTPException(400, "The YAML file can't be changed")
     _guard_markdowns_dir(markdowns_dir)
     update_project_paths(name, markdowns_dir, tree_yaml)
     return {"status": "updated"}
@@ -168,6 +172,8 @@ async def api_create_project(name: str, request: Request):
     data = await request.json()
     markdowns_dir = data.get("markdowns_dir", "").strip() or None
     tree_yaml = data.get("tree_yaml", "").strip() or None
+    if tree_yaml and not files_outside_markdowns_dir():
+        raise HTTPException(400, "A YAML file can't be used to create a project")
     if markdowns_dir:
         _guard_markdowns_dir(markdowns_dir)
     create_project(name, markdowns_dir, tree_yaml)
