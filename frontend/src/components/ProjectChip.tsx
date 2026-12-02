@@ -140,9 +140,16 @@ export default function ProjectChip({ currentProject, currentProjectTitle, curre
           <span
             ref={menuButtonRef}
             onClick={() => {
-              if (!menuOpen && menuButtonRef.current) {
-                const r = menuButtonRef.current.getBoundingClientRect();
-                setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 });
+              if (!menuOpen) {
+                setProjectSubmenuOpen(false);
+                setFileSubmenuOpen(false);
+                setYamlSubmenuOpen(false);
+                setTemplateSubmenuOpen(false);
+                setSettingsSubmenuOpen(false);
+                if (menuButtonRef.current) {
+                  const r = menuButtonRef.current.getBoundingClientRect();
+                  setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 });
+                }
               }
               setMenuOpen(o => !o);
             }}

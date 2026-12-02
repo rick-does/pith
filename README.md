@@ -8,7 +8,7 @@
 
 A lightweight, local workspace for managing folders of `.md` files.
 
-**PiTH** gives you a visual, drag-and-drop interface for organizing a folder of markdown files into a hierarchy, plus an editor with live preview, search, link checking, and readability analysis. Point PiTH at a folder you already have; it keeps the hierarchy in its own `tree.yaml` under `~/.pith/`, out of your folder.
+**PiTH** gives you a visual, drag-and-drop interface for organizing a folder of markdown files into a hierarchy, plus an editor with live preview, search, link checking, and per-file structure checks. Point PiTH at a folder you already have; it keeps the hierarchy in its own `tree.yaml` under `~/.pith/`, out of your folder.
 
 ## Features
 
@@ -23,8 +23,8 @@ A lightweight, local workspace for managing folders of `.md` files.
 ### Edit and analyze
 
 - **Built-in editor with live preview** — split pane with syntax highlighting, rendered preview, and vi mode (`:w` / `:x`)
-- **Readability stats** — word count, sentence length, and 5 readability scores per file
-- **Scan Project** — project-wide analysis report with export to HTML/PDF
+- **Stats and issues** — word, sentence, and paragraph counts per file; flags missing or duplicate H1s, skipped heading levels, empty sections, and TODO/FIXME markers
+- **Scan Project** — project-wide report of counts, issues, and structure, with export to HTML/PDF
 - **Frontmatter templates** — optional per project (off by default): define expected keys, scan for compliance, batch-update files
 - **Internal link validation** — project-wide broken link scan; per-file panel that re-checks on save
 - **Full-text search** — search across all files with highlighted match context
@@ -44,6 +44,8 @@ A lightweight, local workspace for managing folders of `.md` files.
 - Available as a PyPI package or standalone executable
 
 ## Install
+
+> **Upgrading from 0.1.x:** 0.2.0 changes how projects are stored. Projects from 0.1.x won't carry over; re-create them with New Project, pointing at your existing folders (your files aren't touched).
 
 **Requires Python 3.10+.**
 
@@ -117,6 +119,6 @@ Then open `http://localhost:8002` in your browser.
 - **Frontend:** React, Vite, TypeScript
 - **Editor:** CodeMirror 6 (vi mode via @replit/codemirror-vim)
 - **Drag and drop:** dnd-kit
-- **Readability:** textstat
+- **Text counts:** textstat
 - **YAML:** pyyaml, ruamel.yaml
 - **Standalone:** PyInstaller, pywebview

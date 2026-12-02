@@ -59,12 +59,7 @@ You edit Frontmatter directly in the text editor. The preview pane strips it fro
 
 ## Stats
 
-The **Stats** tab loads analysis for the current file on demand.
-
-Stats shown:
-
-- Word count, sentence count, paragraph count, average sentence length
-- **Readability:** Flesch Reading Ease (with label), Flesch-Kincaid Grade, Gunning Fog, Automated Readability Index, Coleman-Liau Index
+The **Stats** tab shows counts for the current file: words, sentences, paragraphs, and average sentence length. Code blocks, headings, and markdown syntax are left out of the counts.
 
 ## Issues
 
@@ -109,8 +104,8 @@ The **Scan Project** button in the tab bar (next to Structure) runs Stats, Issue
 
 The report includes:
 
-- A summary table with word count, readability score, and issue badges for each file
-- A per-file section with the full stats grid, issues list, and structure outline
+- A summary table with word count and issue badges for each file
+- A per-file section with the counts, issues list, and structure outline
 
 Where the report opens depends on how you run PiTH:
 

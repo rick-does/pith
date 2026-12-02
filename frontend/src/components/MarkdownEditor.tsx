@@ -291,9 +291,7 @@ export default MarkdownEditor;
 
 interface StatsData {
   word_count: number; sentence_count: number; paragraph_count: number;
-  avg_sentence_length: number; flesch_reading_ease: number;
-  flesch_reading_ease_label: string; flesch_kincaid_grade: number;
-  gunning_fog: number; automated_readability_index: number; coleman_liau_index: number;
+  avg_sentence_length: number;
 }
 interface IssueFlag { severity: "warn" | "info"; message: string; }
 interface IssuesData {
@@ -451,22 +449,12 @@ function FmBar({ onApplyTemplate, onFetchTemplateList, onUseAsTemplate, onEditTe
                 {statsLoading && <span style={{ fontSize: 13, color: "#888" }}>Loading…</span>}
                 {statsError && <span style={{ fontSize: 13, color: "#f66" }}>{statsError}</span>}
                 {stats && (
-                  <>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 3, marginBottom: 10 }}>
-                      <StatRow label="Words" value={String(stats.word_count)} />
-                      <StatRow label="Sentences" value={String(stats.sentence_count)} />
-                      <StatRow label="Paragraphs" value={String(stats.paragraph_count)} />
-                      <StatRow label="Avg sentence length" value={`${stats.avg_sentence_length} words`} />
-                    </div>
-                    <div style={{ fontSize: 12, color: "#888", fontWeight: 600, marginBottom: 4, paddingTop: 4, borderTop: "1px solid #222" }}>Readability</div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                      <StatRow label="Flesch Reading Ease" value={`${stats.flesch_reading_ease}`} note={stats.flesch_reading_ease_label} />
-                      <StatRow label="Flesch-Kincaid Grade" value={`${stats.flesch_kincaid_grade}`} />
-                      <StatRow label="Gunning Fog" value={`${stats.gunning_fog}`} />
-                      <StatRow label="Automated Readability" value={`${stats.automated_readability_index}`} />
-                      <StatRow label="Coleman-Liau" value={`${stats.coleman_liau_index}`} />
-                    </div>
-                  </>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                    <StatRow label="Words" value={String(stats.word_count)} />
+                    <StatRow label="Sentences" value={String(stats.sentence_count)} />
+                    <StatRow label="Paragraphs" value={String(stats.paragraph_count)} />
+                    <StatRow label="Avg sentence length" value={`${stats.avg_sentence_length} words`} />
+                  </div>
                 )}
               </div>
             )}

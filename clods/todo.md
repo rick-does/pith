@@ -2,6 +2,7 @@
 
 ## Open
 
+- [ ] Release 0.2.0 — only after the owner has finished manual testing. `pyproject.toml` is already `0.2.0` and the README has the 0.1.x upgrade note. Steps: create and push tag `v0.2.0` (triggers `publish.yml` → PyPI and `standalone.yml` → GitHub release); then paste the upgrade note from the README's Install section into the GitHub release description. Ask the owner before pushing the tag — a PyPI version can't be overwritten.
 
 ## Done (this session)
 

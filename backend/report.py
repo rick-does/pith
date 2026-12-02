@@ -36,7 +36,6 @@ def generate_report_html(project: str) -> str:
         warn_count = sum(1 for f in issues["flags"] if f["severity"] == "warn") if issues else 0
         info_count = sum(1 for f in issues["flags"] if f["severity"] == "info") if issues else 0
         word_count = stats["word_count"] if stats else "-"
-        fre = f"{stats['flesch_reading_ease']} ({stats['flesch_reading_ease_label']})" if stats else "-"
 
         # Summary table row
         badge = ""
@@ -49,7 +48,6 @@ def generate_report_html(project: str) -> str:
         summary_rows.append(
             f'<tr><td><a href="#{file_id}">{rel}</a></td>'
             f'<td class="num">{word_count}</td>'
-            f'<td>{fre}</td>'
             f'<td>{badge}</td></tr>'
         )
 
@@ -63,11 +61,6 @@ def generate_report_html(project: str) -> str:
                 f'<div class="stat"><span class="label">Sentences</span><span class="val">{stats["sentence_count"]}</span></div>'
                 f'<div class="stat"><span class="label">Paragraphs</span><span class="val">{stats["paragraph_count"]}</span></div>'
                 f'<div class="stat"><span class="label">Avg sent.</span><span class="val">{stats["avg_sentence_length"]}w</span></div>'
-                f'<div class="stat"><span class="label">Flesch</span><span class="val">{stats["flesch_reading_ease"]} <small>({stats["flesch_reading_ease_label"]})</small></span></div>'
-                f'<div class="stat"><span class="label">FK Grade</span><span class="val">{stats["flesch_kincaid_grade"]}</span></div>'
-                f'<div class="stat"><span class="label">Gunning Fog</span><span class="val">{stats["gunning_fog"]}</span></div>'
-                f'<div class="stat"><span class="label">ARI</span><span class="val">{stats["automated_readability_index"]}</span></div>'
-                f'<div class="stat"><span class="label">Coleman-Liau</span><span class="val">{stats["coleman_liau_index"]}</span></div>'
                 f'</div>'
             )
 
@@ -101,7 +94,7 @@ def generate_report_html(project: str) -> str:
 
     summary_html = (
         f'<table class="summary">'
-        f'<thead><tr><th>File</th><th>Words</th><th>Readability</th><th>Issues</th></tr></thead>'
+        f'<thead><tr><th>File</th><th>Words</th><th>Issues</th></tr></thead>'
         f'<tbody>{"".join(summary_rows)}</tbody>'
         f'</table>'
     )

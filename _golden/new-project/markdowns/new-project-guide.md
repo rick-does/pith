@@ -27,7 +27,7 @@ Welcome to your new PiTH project. A quick tour of what you can do.
 ## Export & analyze
 
 - **⋮ → View HTML/PDF** — single-document export of the whole project
-- **⋮ → Scan Project** — readability and prose stats for every file
+- **⋮ → Scan Project** — counts, issues, and structure for every file
 
 When you don't need this page anymore, toggle it off from **⋮ → Settings → Hide new project file**.
 
