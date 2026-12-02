@@ -19,7 +19,6 @@ def home():
     for name in (".pith", "pith-projects"):
         shutil.rmtree(_HOME / name, ignore_errors=True)
     config._config_cache = None
-    config.PROJECTS_META_DIR.mkdir(parents=True, exist_ok=True)
     yield _HOME
     config.FILES_OUTSIDE_MARKDOWNS_DIR = False
 

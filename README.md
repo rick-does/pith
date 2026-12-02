@@ -33,7 +33,7 @@ A lightweight, local workspace for managing folders of `.md` files.
 
 ### Files and export
 
-- **Use the folder you have** — a project is one folder of markdown files: pick an existing folder, or leave it blank and PiTH creates one for you; drop a folder into `~/pith-projects` and PiTH picks it up automatically within seconds
+- **Use the folder you have** — a project is one folder of markdown files: pick an existing folder, or keep the suggested one and PiTH creates it for you; drop a folder into `~/pith-projects` and PiTH picks it up automatically within seconds
 - **Copy files in** — copy individual `.md` files into a project from any directory
 - **HTML/PDF export** — whole-collection export to a single document with table of contents, working links between sections, embedded images, and print CSS
 

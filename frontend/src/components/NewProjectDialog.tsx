@@ -1,32 +1,31 @@
-import { useState, useCallback } from "react";
-import { createProject, saveProjectMd, browseStartDir, browseDirs } from "../api";
+import { useState, useCallback, useEffect } from "react";
+import { createProject, saveProjectMd, browseStartDir, browseDirs, fetchConfig } from "../api";
 
 interface Props {
-  currentProject: string | null;
-  allowYaml: boolean;
   onCreated: (dirName: string) => Promise<void>;
   onClose: () => void;
 }
-
-type BrowserTarget = "markdowns" | "yaml";
 
 function joinPath(dir: string, name: string): string {
   const sep = dir.includes("\\") ? "\\" : "/";
   return dir.replace(/[\\/]+$/, "") + sep + name;
 }
 
-export default function NewProjectDialog({ currentProject, allowYaml, onCreated, onClose }: Props) {
+const LAST_DIR_KEY = "pith_new_project_last_dir";
+
+function toProjectId(val: string): string {
+  return val.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
+}
+
+export default function NewProjectDialog({ onCreated, onClose }: Props) {
   const [title, setTitle] = useState("");
-  const [dir, setDir] = useState("");
-  const [dirEdited, setDirEdited] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState("");
 
   const [mdPath, setMdPath] = useState("");
-  const [mdSuggested, setMdSuggested] = useState(false);
-  const [yamlFile, setYamlFile] = useState("");
+  const [mdAuto, setMdAuto] = useState(true);
+  const [projectsDir, setProjectsDir] = useState("");
 
-  const [browserTarget, setBrowserTarget] = useState<BrowserTarget | null>(null);
+  const [browserOpen, setBrowserOpen] = useState(false);
   const [browserPath, setBrowserPath] = useState("");
   const [browserDirs, setBrowserDirs] = useState<string[]>([]);
   const [browserFiles, setBrowserFiles] = useState<string[]>([]);
@@ -35,9 +34,17 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
   const [selectedDir, setSelectedDir] = useState<string | null>(null);
   const [createdFolders, setCreatedFolders] = useState<string[]>([]);
 
-  const navigate = useCallback(async (path: string, ext?: string) => {
+  useEffect(() => {
+    fetchConfig().then(cfg => setProjectsDir(cfg.pith_projects_dir ?? "")).catch(() => {});
+  }, []);
+
+  const projectId = toProjectId(title);
+  const defaultMdPath = projectsDir && projectId ? joinPath(joinPath(projectsDir, projectId), "markdowns") : (projectsDir && joinPath(projectsDir, ""));
+  const shownMdPath = mdAuto ? defaultMdPath : mdPath;
+
+  const navigate = useCallback(async (path: string) => {
     try {
-      const result = await browseDirs(path, ext);
+      const result = await browseDirs(path, "md");
       const realDirs = new Set(result.dirs);
       const virtualChildren = createdFolders.filter(f => {
         const sep = f.includes("\\") ? "\\" : "/";
@@ -50,49 +57,30 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
       setBrowserFiles(result.files);
       setBrowserParent(result.parent);
       setSelectedDir(null);
+      if (result.path) { try { localStorage.setItem(LAST_DIR_KEY, result.path); } catch {} }
     } catch {}
   }, [createdFolders]);
 
-  const openBrowser = useCallback(async (target: BrowserTarget) => {
-    setBrowserTarget(target);
+  const openBrowser = useCallback(async () => {
+    setBrowserOpen(true);
     setNewFolderName(null);
-    const startPath = target === "markdowns"
-      ? (mdPath || await browseStartDir(currentProject ?? undefined).catch(() => ""))
-      : (mdPath || await browseStartDir(currentProject ?? undefined).catch(() => ""));
-    await navigate(startPath, target === "yaml" ? "yaml" : "md");
-  }, [currentProject, mdPath, navigate]);
-
-  const autoNameFromPath = (path: string) => {
-    if (!title && !dirEdited) {
-      const leaf = path.replace(/[\\/]$/, "").split(/[\\/]/).pop() || "";
-      setTitle(leaf);
-      setDir(leaf.replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase());
+    const userMdPath = mdAuto ? "" : mdPath;
+    let lastDir = (() => { try { return localStorage.getItem(LAST_DIR_KEY) ?? ""; } catch { return ""; } })();
+    if (lastDir && !userMdPath) {
+      const found = await browseDirs(lastDir).then(r => r.exists !== false).catch(() => false);
+      if (!found) lastDir = "";
     }
-  };
+    const startPath = userMdPath || lastDir || projectsDir || await browseStartDir().catch(() => "");
+    await navigate(startPath);
+  }, [mdPath, mdAuto, projectsDir, navigate]);
 
   const selectMarkdownsDir = () => {
     const chosen = selectedDir ?? browserPath;
     if (!chosen) return;
     setMdPath(chosen);
-    setMdSuggested(false);
-    autoNameFromPath(chosen);
+    setMdAuto(false);
     setSelectedDir(null);
-    setBrowserTarget(null);
-  };
-
-  const selectYamlFile = (filename: string) => {
-    const fullPath = joinPath(browserPath, filename);
-    setYamlFile(fullPath);
-    if (!mdPath) {
-      setMdPath(joinPath(browserPath, "markdowns"));
-      setMdSuggested(true);
-    }
-    if (!title && !dirEdited) {
-      const stem = filename.replace(/\.(yaml|yml)$/i, "");
-      setTitle(stem);
-      setDir(stem.replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase());
-    }
-    setBrowserTarget(null);
+    setBrowserOpen(false);
   };
 
   const submitNewFolder = () => {
@@ -108,25 +96,17 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
   const handleTitleChange = (val: string) => {
     setTitle(val);
     setError("");
-    if (!dirEdited) setDir(val.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase());
-  };
-
-  const handleDirChange = (val: string) => {
-    setDir(val);
-    setDirEdited(true);
-    setError("");
   };
 
   const handleSubmit = async () => {
-    const dirName = dir.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
-    if (!dirName || dirName === "." || dirName === "..") { setError("Invalid project name"); return; }
+    if (!title.trim()) return;
+    if (!projectId || projectId === "." || projectId === "..") { setError("Invalid project title"); return; }
     try {
-      await createProject(dirName, mdPath.trim() || undefined, allowYaml ? (yamlFile.trim() || undefined) : undefined);
-      if (title.trim()) await saveProjectMd(dirName, `# ${title.trim()}\n`);
-      await onCreated(dirName);
+      const name = await createProject(projectId, shownMdPath.trim() || undefined);
+      await saveProjectMd(name, `# ${title.trim()}\n`);
+      await onCreated(name);
     } catch (e: any) {
       setError(e.message ?? "Failed to create project");
-      setShowAdvanced(true);
     }
   };
 
@@ -145,23 +125,19 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
   };
 
   // Browser overlay
-  if (browserTarget) {
-    const isYaml = browserTarget === "yaml";
-    const ext = isYaml ? "yaml" : "md";
-    const label = isYaml ? "Select YAML file" : "Select markdowns directory";
-
+  if (browserOpen) {
     return (
       <div style={{ position: "fixed", inset: 0, zIndex: 500, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "10vh" }}>
         <div style={{ background: "#fff", borderRadius: 8, width: 560, maxWidth: "90vw", height: 520, boxShadow: "0 8px 32px rgba(0,0,0,0.25)", display: "flex", flexDirection: "column" }}>
           <div style={{ padding: "14px 20px 10px", borderBottom: "1px solid #e8e8e8" }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#1a3a5c", marginBottom: 8 }}>{label}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "#1a3a5c", marginBottom: 8 }}>Select markdowns directory</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button onClick={() => browserParent !== null && navigate(browserParent, ext)} disabled={browserParent === null}
+              <button onClick={() => browserParent !== null && navigate(browserParent)} disabled={browserParent === null}
                 style={{ padding: "3px 8px", border: "1px solid #ccc", borderRadius: 4, background: browserParent !== null ? "#f5f5f5" : "#fafafa", cursor: browserParent !== null ? "pointer" : "default", fontSize: 13, color: browserParent !== null ? "#333" : "#bbb", flexShrink: 0 }}>↑</button>
               <div style={{ fontSize: 12, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "monospace", flex: 1 }}>
                 {browserPath || "Select a drive"}
               </div>
-              {!isYaml && browserPath && (
+              {browserPath && (
                 <button onClick={() => setNewFolderName(f => f === null ? "" : null)}
                   style={{ ...primaryBtn, padding: "6px 16px" }}>New Folder</button>
               )}
@@ -192,7 +168,7 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
               return (
                 <div key={d}
                   onClick={() => setSelectedDir(d)}
-                  onDoubleClick={() => { setSelectedDir(null); navigate(d, ext); }}
+                  onDoubleClick={() => { setSelectedDir(null); navigate(d); }}
                   style={{ padding: "6px 20px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, color: "#1a3a5c", background: isSelected ? "#e8f4fd" : "" }}
                   onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = "#f0f7ff"; }}
                   onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = ""; }}
@@ -201,41 +177,32 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
                 </div>
               );
             })}
-            {isYaml && browserFiles.map(f => (
-              <div key={f} onClick={() => selectYamlFile(f)}
-                style={{ padding: "6px 20px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, color: "#1a6fa8" }}
-                onMouseEnter={e => (e.currentTarget.style.background = "#f0f7ff")}
-                onMouseLeave={e => (e.currentTarget.style.background = "")}
-              >
-                <span style={{ fontSize: 14 }}>📄</span><span>{f}</span>
-              </div>
-            ))}
-            {!isYaml && browserFiles.map(f => (
+            {browserFiles.map(f => (
               <div key={f} style={{ padding: "5px 20px", fontSize: 13, display: "flex", alignItems: "center", gap: 8, color: "#bbb" }}>
                 <span style={{ fontSize: 13 }}>📄</span><span>{f}</span>
               </div>
             ))}
             {browserDirs.length === 0 && browserFiles.length === 0 && browserPath && (
               <div style={{ padding: "12px 20px", fontSize: 13, color: "#999" }}>
-                {isYaml ? "No YAML files here." : "Empty directory."}
+                Empty directory.
               </div>
             )}
           </div>
           <div style={{ padding: "10px 20px", borderTop: "1px solid #e8e8e8", display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button onClick={() => setBrowserTarget(null)} style={{ padding: "6px 16px", border: "1px solid #ccc", borderRadius: 4, background: "#f5f5f5", cursor: "pointer", fontSize: 13 }}>Cancel</button>
-            {!isYaml && (
-              <button onClick={selectMarkdownsDir} disabled={!browserPath}
-                style={{ ...primaryBtn, background: browserPath ? "#1a6fa8" : "#a0c4e8", cursor: browserPath ? "pointer" : "default" }}>
-                Select this directory
-              </button>
-            )}
+            <button onClick={() => setBrowserOpen(false)} style={{ padding: "6px 16px", border: "1px solid #ccc", borderRadius: 4, background: "#f5f5f5", cursor: "pointer", fontSize: 13 }}>Cancel</button>
+            <button onClick={selectMarkdownsDir} disabled={!browserPath}
+              style={{ ...primaryBtn, background: browserPath ? "#1a6fa8" : "#a0c4e8", cursor: browserPath ? "pointer" : "default" }}>
+              Select this directory
+            </button>
           </div>
         </div>
       </div>
     );
   }
 
-  const canSubmit = !!dir.trim();
+  const noTitle = !title.trim();
+  const canSubmit = !!projectId && !noTitle;
+  const disabledBrowse: React.CSSProperties = noTitle ? { opacity: 0.5, cursor: "default" } : {};
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 500, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "10vh" }}>
@@ -249,52 +216,19 @@ export default function NewProjectDialog({ currentProject, allowYaml, onCreated,
                 onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
                 placeholder="My Documentation"
                 style={{ ...inputStyle, width: "100%" }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
-                Markdowns folder <span style={{ color: "#aaa" }}>(optional — holds all of the project's .md files)</span>
-                {mdSuggested && <span style={{ color: "#aaa", marginLeft: 6 }}>— suggested, browse to change</span>}
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input value={mdPath} onChange={e => { setMdPath(e.target.value); setMdSuggested(false); setError(""); }}
-                  placeholder="Leave blank to use default location"
-                  style={{
-                    ...inputStyle, fontFamily: "monospace",
-                    color: mdSuggested ? "#aaa" : undefined,
-                    borderColor: mdSuggested ? "#d0e8f7" : "#b3d9f7",
-                  }} />
-                <button onClick={() => openBrowser("markdowns")} style={browseBtn}>Browse</button>
-              </div>
-            </div>
-            {allowYaml && (
-            <div>
-              <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
-                YAML file <span style={{ color: "#aaa" }}>(optional)</span>
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input value={yamlFile} onChange={e => { setYamlFile(e.target.value); setError(""); }}
-                  placeholder="Leave blank to create a new tree.yaml"
-                  style={{ ...inputStyle, fontFamily: "monospace" }} />
-                <button onClick={() => openBrowser("yaml")} style={browseBtn}>Browse</button>
-              </div>
-            </div>
-            )}
-            <div>
-              <span onClick={() => setShowAdvanced(s => !s)}
-                style={{ fontSize: 12, color: "#1a6fa8", cursor: "pointer", userSelect: "none" }}>
-                {showAdvanced ? "▾" : "▸"} Advanced
-              </span>
-              {showAdvanced && (
-                <div style={{ marginTop: 6 }}>
-                  <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
-                    Project ID <span style={{ color: "#aaa" }}>(made from the title; names the project's settings folder)</span>
-                  </div>
-                  <input value={dir} onChange={e => handleDirChange(e.target.value)}
-                    onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
-                    placeholder="my-documentation"
-                    style={{ ...inputStyle, width: "100%", fontFamily: "monospace" }} />
-                </div>
+              {noTitle && (
+                <div style={{ color: "#c0392b", fontSize: 12, marginTop: 3 }}>Enter a project title first.</div>
               )}
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>
+                Markdowns folder <span style={{ color: "#aaa" }}>(holds all of the project's .md files)</span>
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <input value={shownMdPath} disabled={noTitle} onChange={e => { setMdPath(e.target.value); setMdAuto(false); setError(""); }}
+                  style={{ ...inputStyle, fontFamily: "monospace" }} />
+                <button onClick={() => openBrowser()} disabled={noTitle} style={{ ...browseBtn, ...disabledBrowse }}>Browse</button>
+              </div>
             </div>
           </div>
         </div>

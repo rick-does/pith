@@ -12,7 +12,7 @@ import yaml
 logger = logging.getLogger(__name__)
 
 from .models import FileNode, CollectionStructure
-from .config import PROJECTS_META_DIR, files_outside_markdowns_dir, get_project_meta_dir, get_default_template_path, load_config
+from .config import PROJECTS_FILE, files_outside_markdowns_dir, get_default_template_path, load_config
 
 
 def _mkdocs_nav_to_nodes(nav: list, order_start: int = 0) -> list[FileNode]:
@@ -61,16 +61,38 @@ _source_golden = Path(__file__).parent.parent / "_golden"
 GOLDEN_DIR = _source_golden if _source_golden.exists() else _pkg_golden
 
 
-def _read_project_meta(project: str) -> dict:
-    """Read frontmatter from .pith-project. Returns {} if missing or malformed."""
-    pmd = get_project_meta_dir(project) / ".pith-project"
-    if not pmd.exists():
+def load_registry() -> dict:
+    """All registered projects from ~/.pith/.pith-projects: {project_id: {markdowns_dir, title, ...}}."""
+    if not PROJECTS_FILE.exists():
         return {}
     try:
-        meta, _ = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-        return meta or {}
-    except (OSError, ValueError):
+        data = yaml.safe_load(PROJECTS_FILE.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
         return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_registry(reg: dict) -> None:
+    PROJECTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PROJECTS_FILE.write_text(yaml.dump(reg, default_flow_style=False, allow_unicode=True, sort_keys=True), encoding="utf-8")
+
+
+def _read_project_meta(project: str) -> dict:
+    entry = load_registry().get(project)
+    return dict(entry) if isinstance(entry, dict) else {}
+
+
+def update_project_meta(project: str, **changes) -> None:
+    """Set keys on a project's registry entry; a value of None removes the key."""
+    reg = load_registry()
+    entry = dict(reg.get(project) or {})
+    for k, v in changes.items():
+        if v is None:
+            entry.pop(k, None)
+        else:
+            entry[k] = v
+    reg[project] = entry
+    _save_registry(reg)
 
 
 def get_markdowns_dir(project: str) -> Path:
@@ -79,6 +101,11 @@ def get_markdowns_dir(project: str) -> Path:
     if override:
         return Path(str(override))
     return Path.home() / "pith-projects" /project / "markdowns"
+
+
+def get_pith_dir(project: str) -> Path:
+    """<markdowns dir>/.pith/: holds the project's tree.yaml, unlinked.yaml and tree-backup.yaml."""
+    return get_markdowns_dir(project) / ".pith"
 
 
 def get_images_dir(project: str) -> Path:
@@ -90,19 +117,15 @@ def get_collection_file(project: str) -> Path:
     override = meta.get("tree_yaml")
     if override:
         return Path(str(override))
-    return get_project_meta_dir(project) / "tree.yaml"
-
-
-def get_project_md(project: str) -> Path:
-    return get_project_meta_dir(project) / ".pith-project"
+    return get_pith_dir(project) / "tree.yaml"
 
 
 def get_hierarchy_backup_file(project: str) -> Path:
-    return get_project_meta_dir(project) / "tree-backup.yaml"
+    return get_pith_dir(project) / "tree-backup.yaml"
 
 
 def project_exists(project: str) -> bool:
-    return get_project_meta_dir(project).exists()
+    return project in load_registry()
 
 
 def templates_enabled(project: str) -> bool:
@@ -110,45 +133,17 @@ def templates_enabled(project: str) -> bool:
 
 
 def read_project_md_body(project: str) -> str:
-    """Return the markdown body of .pith-project (without YAML frontmatter). Empty if missing."""
-    pmd = get_project_md(project)
-    if not pmd.exists():
-        return ""
-    _meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-    return body
-
-
-def format_project_md(body: str, tree_yaml: Path, markdowns_dir: Path, template: Path | None = None, archived: bool = False, templates: bool | None = None, tight: bool | None = None) -> str:
-    body = body.lstrip("\n")
-    meta: dict = {
-        "tree_yaml": str(tree_yaml),
-        "markdowns_dir": str(markdowns_dir),
-    }
-    if template is not None:
-        meta["template"] = str(template)
-    if templates is not None:
-        meta["templates"] = bool(templates)
-    if tight is not None:
-        meta["tight"] = bool(tight)
-    if archived:
-        meta["archived"] = True
-    yaml_str = yaml.dump(meta, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip()
-    return f"---\n{yaml_str}\n---\n{body}"
+    """The project's info text (its first heading is the project title)."""
+    return str(_read_project_meta(project).get("body", ""))
 
 
 def tree_is_pith_owned(project: str) -> bool:
-    try:
-        get_collection_file(project).resolve().relative_to(get_project_meta_dir(project).resolve())
-        return True
-    except ValueError:
-        return False
+    return not _read_project_meta(project).get("tree_yaml")
 
 
 def get_path_base(project: str) -> Path:
-    """Directory that relative file paths in tree.yaml and unlinked.yaml are relative to.
-    The markdowns dir when PiTH owns the tree file; the YAML's own directory otherwise."""
-    if tree_is_pith_owned(project):
-        return get_markdowns_dir(project).resolve()
+    """Directory that relative file paths in tree.yaml (and in the API) are relative to:
+    the tree YAML's own directory."""
     return get_collection_file(project).parent.resolve()
 
 
@@ -164,14 +159,7 @@ def to_stored_path(project: str, fp: Path, base: Path | None = None) -> str:
 def safe_path(project: str, rel_path: str) -> Path:
     if Path(rel_path).is_absolute():
         return Path(rel_path)
-    base = get_path_base(project)
-    candidate = (base / rel_path).resolve()
-    if not candidate.exists():
-        for other in (get_collection_file(project).parent.resolve(), get_markdowns_dir(project).resolve()):
-            alt = (other / rel_path).resolve()
-            if alt.exists():
-                return alt
-    return candidate
+    return (get_path_base(project) / rel_path).resolve()
 
 
 
@@ -181,35 +169,24 @@ def extract_title(content: str) -> str:
 
 
 def list_projects() -> list[dict]:
-    """Enumerate all projects under ~/.pith/projects/, including archived."""
-    if not PROJECTS_META_DIR.exists():
-        return []
+    """Enumerate all registered projects, including archived."""
     result = []
-    for entry in sorted(PROJECTS_META_DIR.iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or entry.name.startswith("_"):
+    for name, meta in sorted(load_registry().items()):
+        if not isinstance(meta, dict):
             continue
-        pmd = entry / ".pith-project"
-        if not pmd.exists():
-            continue
-        meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-        md_dir = get_markdowns_dir(entry.name)
-        available = md_dir.exists()
-        title = entry.name
-        t = extract_title(body)
-        if t:
-            title = t
-        coll_file = get_collection_file(entry.name)
+        md_dir = get_markdowns_dir(name)
+        coll_file = get_collection_file(name)
         result.append({
-            "name": entry.name,
-            "title": title,
+            "name": name,
+            "title": extract_title(str(meta.get("body", ""))) or name,
             "archived": bool(meta.get("archived", False)),
-            "available": available,
+            "available": md_dir.exists(),
             "templates": bool(meta.get("templates", True)),
             "tight": bool(meta.get("tight", False)),
             "markdowns_dir": str(md_dir),
             "yaml_dir": str(coll_file.parent),
-            "path_base": str(get_path_base(entry.name)),
-            "tree_owned": tree_is_pith_owned(entry.name),
+            "path_base": str(get_path_base(name)),
+            "tree_owned": tree_is_pith_owned(name),
             "yaml_exists": coll_file.exists(),
         })
     return result
@@ -222,13 +199,11 @@ def discover_pith_projects() -> list[str]:
         return []
 
     known_md_dirs: set[str] = set()
-    if PROJECTS_META_DIR.exists():
-        for entry in PROJECTS_META_DIR.iterdir():
-            if entry.is_dir() and not entry.name.startswith("_"):
-                try:
-                    known_md_dirs.add(str(get_markdowns_dir(entry.name).resolve()))
-                except Exception:
-                    pass
+    for name in load_registry():
+        try:
+            known_md_dirs.add(str(get_markdowns_dir(name).resolve()))
+        except Exception:
+            pass
 
     created: list[str] = []
     for subdir in sorted(base.iterdir()):
@@ -243,11 +218,7 @@ def discover_pith_projects() -> list[str]:
         if not any(True for _ in iter_md_files(subdir)):
             continue
 
-        name = subdir.name
-        suffix = 2
-        while project_exists(name):
-            name = f"{subdir.name}-{suffix}"
-            suffix += 1
+        name = unique_project_id(subdir.name)
 
         if not files_outside_markdowns_dir():
             create_project(name, markdowns_dir=str(subdir))
@@ -282,18 +253,21 @@ def discover_pith_projects() -> list[str]:
     return created
 
 
-def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str | None = None) -> None:
-    meta_dir = get_project_meta_dir(name)
-    meta_dir.mkdir(parents=True, exist_ok=True)
+def unique_project_id(base: str) -> str:
+    name, suffix = base, 2
+    while project_exists(name):
+        name = f"{base}-{suffix}"
+        suffix += 1
+    return name
 
+
+def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str | None = None) -> None:
     md_dir = Path(markdowns_dir) if markdowns_dir else Path.home() / "pith-projects" /name / "markdowns"
     had_md_files = md_dir.exists() and any(True for _ in iter_md_files(md_dir))
     md_dir.mkdir(parents=True, exist_ok=True)
 
-    if tree_yaml:
-        tree_file = Path(tree_yaml)
-    else:
-        tree_file = meta_dir / "tree.yaml"
+    tree_file = Path(tree_yaml) if tree_yaml else md_dir / ".pith" / "tree.yaml"
+    tree_file.parent.mkdir(parents=True, exist_ok=True)
 
     if not tree_file.exists():
         if had_md_files:
@@ -301,24 +275,22 @@ def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str |
         else:
             seed_new_project_guide_if_enabled(md_dir, tree_file)
 
-    pmd = get_project_md(name)
-    if not pmd.exists():
-        pmd.write_text(
-            format_project_md(
-                body=f"# {name}\n",
-                tree_yaml=tree_file,
-                markdowns_dir=md_dir,
-                template=get_default_template_path(),
-                templates=False,
-            ),
-            encoding="utf-8",
+    if not project_exists(name):
+        update_project_meta(
+            name,
+            markdowns_dir=str(md_dir),
+            tree_yaml=str(tree_file) if tree_yaml else None,
+            template=str(get_default_template_path()),
+            templates=False,
+            body=f"# {name}\n",
         )
 
 
 def iter_md_files(md_dir: Path):
-    """Yield (Path, posix_rel_str) for every .md file under md_dir, excluding _archive."""
+    """Yield (Path, posix_rel_str) for every .md file under md_dir, excluding _archive and .pith."""
     md_dir_str = str(md_dir)
-    for root, _dirs, files in os.walk(md_dir_str):
+    for root, dirs, files in os.walk(md_dir_str):
+        dirs[:] = [d for d in dirs if d != ".pith"]
         for filename in files:
             if filename.lower().endswith(".md"):
                 fp = Path(root) / filename
@@ -329,7 +301,7 @@ def iter_md_files(md_dir: Path):
 
 
 def get_unlinked_yaml_path(project: str) -> Path:
-    return get_project_meta_dir(project) / "unlinked.yaml"
+    return get_collection_file(project).parent / "unlinked.yaml"
 
 
 def get_unlinked_nodes(project: str) -> list[FileNode]:
@@ -344,8 +316,6 @@ def get_unlinked_nodes(project: str) -> list[FileNode]:
         for item in data:
             if isinstance(item, dict) and "path" in item:
                 nodes.append(FileNode(path=item["path"], title=item.get("title", Path(item["path"]).stem), children=[], order=0))
-            elif isinstance(item, str):
-                nodes.append(FileNode(path=item, title=Path(item).stem, children=[], order=0))
         return nodes
     except Exception:
         return []
@@ -543,8 +513,6 @@ def _rebuild_generic_list(data: object, top_key: str | None, path_field: str | N
 
 
 def load_collection(project: str) -> CollectionStructure:
-    from ruamel.yaml import YAML
-
     tree_file = get_collection_file(project)
     if not tree_file.exists():
         meta = _read_project_meta(project)
@@ -557,6 +525,12 @@ def load_collection(project: str) -> CollectionStructure:
         ]
         return CollectionStructure(root=nodes)
 
+    return sync_collection(project, _read_tree_file(tree_file))
+
+
+def _read_tree_file(tree_file: Path) -> CollectionStructure:
+    from ruamel.yaml import YAML
+
     ryaml = YAML()
     ryaml.preserve_quotes = True
     data = ryaml.load(tree_file.read_text(encoding="utf-8"))
@@ -568,16 +542,13 @@ def load_collection(project: str) -> CollectionStructure:
     if fmt == "pith":
         if "root" not in data:
             return CollectionStructure(root=[])
-        collection = CollectionStructure(**yaml.safe_load(tree_file.read_text(encoding="utf-8")))
-    elif fmt == "mkdocs":
-        nodes = _mkdocs_nav_to_nodes(list(data.get("nav", [])))
-        collection = CollectionStructure(root=nodes)
-    else:
-        items, path_field, _ = _find_md_list(data)
-        nodes = _generic_yaml_to_nodes(items or [], path_field or "__str__")
-        collection = CollectionStructure(root=nodes)
+        return CollectionStructure(**yaml.safe_load(tree_file.read_text(encoding="utf-8")))
+    if fmt == "mkdocs":
+        return CollectionStructure(root=_mkdocs_nav_to_nodes(list(data.get("nav", []))))
+    items, path_field, _ = _find_md_list(data)
+    return CollectionStructure(root=_generic_yaml_to_nodes(items or [], path_field or "__str__"))
 
-    return sync_collection(project, collection)
+
 
 
 def _node_to_dict(node: FileNode) -> dict:
@@ -631,7 +602,6 @@ def save_collection(project: str, collection: CollectionStructure) -> None:
 
 
 def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
-    base = get_path_base(project)
     known = flatten_paths(collection.root)
     stored = get_unlinked_nodes(project)
 
@@ -639,31 +609,18 @@ def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
         fp = safe_path(project, path_str)
         return fp.resolve() if fp.exists() else None
 
-    # Migrate legacy paths and drop missing entries, deduplicating by resolved path
+    # Drop missing entries, deduplicating by resolved path
     seen_abs: set[str] = set()
-    migrated: list[FileNode] = []
-    changed = False
+    kept: list[FileNode] = []
     for node in stored:
         fp = _resolve(node.path)
-        if fp is None:
-            changed = True
+        if fp is None or str(fp) in seen_abs:
             continue
-        abs_str = str(fp)
-        if abs_str in seen_abs:
-            changed = True
-            continue
-        seen_abs.add(abs_str)
-        if Path(node.path).is_absolute() and base not in fp.parents:
-            new_path = node.path
-        else:
-            new_path = to_stored_path(project, fp, base)
-        if new_path != node.path:
-            node.path = new_path
-            changed = True
-        migrated.append(node)
+        seen_abs.add(str(fp))
+        kept.append(node)
 
-    if changed:
-        stored = migrated
+    if len(kept) != len(stored):
+        stored = kept
         save_unlinked_nodes(project, stored)
 
     known_abs: set[str] = {str(fp) for p in known if (fp := _resolve(p)) is not None}
@@ -739,45 +696,13 @@ def rename_file(project: str, old_path: str, new_name: str) -> Path:
 
 
 def _set_project_archived(name: str, archived: bool) -> None:
-    pmd = get_project_md(name)
-    if not pmd.exists():
-        return
-    meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-    tree_yaml_val = meta.get("tree_yaml")
-    markdowns_dir_val = meta.get("markdowns_dir")
-    pmd.write_text(
-        format_project_md(
-            body=body,
-            tree_yaml=Path(str(tree_yaml_val)) if tree_yaml_val else get_project_meta_dir(name) / "tree.yaml",
-            markdowns_dir=Path(str(markdowns_dir_val)) if markdowns_dir_val else Path.home(),
-            template=Path(str(meta["template"])) if meta.get("template") else None,
-            archived=archived,
-            templates=meta.get("templates"),
-            tight=meta.get("tight"),
-        ),
-        encoding="utf-8",
-    )
+    if project_exists(name):
+        update_project_meta(name, archived=True if archived else None)
 
 
 def set_project_flag(name: str, key: str, enabled: bool) -> None:
-    pmd = get_project_md(name)
-    if not pmd.exists():
-        return
-    meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-    template_val = meta.get("template")
-    flags = {"templates": meta.get("templates"), "tight": meta.get("tight")}
-    flags[key] = enabled
-    pmd.write_text(
-        format_project_md(
-            body=body,
-            tree_yaml=get_collection_file(name),
-            markdowns_dir=get_markdowns_dir(name),
-            template=Path(str(template_val)) if template_val else None,
-            archived=bool(meta.get("archived", False)),
-            **flags,
-        ),
-        encoding="utf-8",
-    )
+    if project_exists(name):
+        update_project_meta(name, **{key: enabled})
 
 
 def archive_project(name: str) -> None:
@@ -789,9 +714,10 @@ def restore_project(name: str) -> None:
 
 
 def delete_project(name: str) -> None:
-    meta_dir = get_project_meta_dir(name)
-    if meta_dir.exists():
-        shutil.rmtree(meta_dir)
+    """Remove the project from the registry. Its folder, including .pith/, is left on disk."""
+    reg = load_registry()
+    if reg.pop(name, None) is not None:
+        _save_registry(reg)
 
 
 def get_project_paths(name: str) -> dict:
@@ -811,60 +737,23 @@ def update_project_paths(name: str, new_markdowns_dir: str, new_tree_yaml: str) 
         new_md.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(old_md), str(new_md))
 
-    if new_yaml.resolve() != old_yaml.resolve() and old_yaml.exists() and not new_yaml.exists():
-        new_yaml.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(old_yaml), str(new_yaml))
+    custom_yaml = None
+    if not tree_is_pith_owned(name) or new_yaml.resolve() != old_yaml.resolve():
+        if new_yaml.resolve() != old_yaml.resolve() and old_yaml.exists() and not new_yaml.exists():
+            new_yaml.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(old_yaml), str(new_yaml))
+        custom_yaml = str(new_yaml)
 
-    pmd = get_project_md(name)
-    if pmd.exists():
-        meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-    else:
-        meta, body = {}, f"# {name}\n"
-
-    template_val = meta.get("template")
-    pmd.write_text(
-        format_project_md(
-            body=body,
-            tree_yaml=new_yaml,
-            markdowns_dir=new_md,
-            template=Path(str(template_val)) if template_val else None,
-            archived=bool(meta.get("archived", False)),
-            templates=meta.get("templates"),
-            tight=meta.get("tight"),
-        ),
-        encoding="utf-8",
-    )
+    update_project_meta(name, markdowns_dir=str(new_md), tree_yaml=custom_yaml)
 
 
 def rename_project(old_name: str, new_name: str) -> None:
-    meta_src = get_project_meta_dir(old_name)
-    meta_dest = get_project_meta_dir(new_name)
-
-    if meta_dest.exists():
+    reg = load_registry()
+    if new_name in reg:
         raise ValueError("Target project already exists")
-
-    if meta_src.exists():
-        meta_src.rename(meta_dest)
-
-    pmd = meta_dest / ".pith-project"
-    if pmd.exists():
-        meta, body = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-        old_tree = str(meta_src / "tree.yaml")
-        if str(meta.get("tree_yaml", "")) == old_tree:
-            meta["tree_yaml"] = str(meta_dest / "tree.yaml")
-        template_val = meta.get("template")
-        pmd.write_text(
-            format_project_md(
-                body=body,
-                tree_yaml=Path(str(meta["tree_yaml"])),
-                markdowns_dir=Path(str(meta["markdowns_dir"])),
-                template=Path(str(template_val)) if template_val else None,
-                archived=bool(meta.get("archived", False)),
-                templates=meta.get("templates"),
-                tight=meta.get("tight"),
-            ),
-            encoding="utf-8",
-        )
+    if old_name in reg:
+        reg[new_name] = reg.pop(old_name)
+        _save_registry(reg)
 
 
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
@@ -1041,7 +930,15 @@ def seed_new_project_guide_if_enabled(md_dir: Path, tree_file: Path) -> None:
     golden_tree = golden_stub / "tree.yaml"
     golden_md = golden_stub / "markdowns"
     if include_guide and golden_tree.exists():
-        shutil.copy2(str(golden_tree), str(tree_file))
+        golden = CollectionStructure(**yaml.safe_load(golden_tree.read_text(encoding="utf-8")))
+        base = tree_file.parent.resolve()
+        for node in golden.root:
+            fp = (md_dir / node.path).resolve()
+            try:
+                node.path = Path(os.path.relpath(fp, base)).as_posix()
+            except ValueError:
+                node.path = fp.as_posix()
+        tree_file.write_text(yaml.dump({"root": [_node_to_dict(n) for n in golden.root]}, default_flow_style=False), encoding="utf-8")
     else:
         tree_file.write_text("root: []\n", encoding="utf-8")
     if include_guide and golden_md.exists():

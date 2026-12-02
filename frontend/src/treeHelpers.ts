@@ -20,7 +20,20 @@ export function isExternal(path: string, markdownsDir?: string): boolean {
 export function fullPath(p: string, markdownsDir?: string): string {
   if (isAbsolute(p) || !markdownsDir) return p;
   const sep = markdownsDir.includes("\\") ? "\\" : "/";
-  return markdownsDir.replace(/[\\/]+$/, "") + sep + p;
+  const parts = markdownsDir.replace(/[\\/]+$/, "").split(/[\\/]/);
+  for (const seg of p.split(/[\\/]/)) {
+    if (seg === "..") { if (parts.length > 1) parts.pop(); }
+    else if (seg !== "." && seg !== "") parts.push(seg);
+  }
+  return parts.join(sep);
+}
+
+export function pathWithin(p: string, dir: string): string | null {
+  const norm = (s: string) => s.replace(/\\/g, "/").replace(/\/$/, "");
+  const a = norm(p);
+  const d = norm(dir);
+  if (a.toLowerCase().startsWith(d.toLowerCase() + "/")) return a.slice(d.length + 1);
+  return null;
 }
 
 export function flatIds(nodes: FileNode[]): string[] {

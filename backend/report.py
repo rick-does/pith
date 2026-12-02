@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .utils import get_all_md_files, read_project_md_body, extract_title, safe_path
+from .utils import get_all_md_files, get_markdowns_dir, read_project_md_body, extract_title, safe_path
 from .stats import compute_stats
 from .issues import compute_issues
 from .structure import compute_structure
@@ -13,10 +13,15 @@ def generate_report_html(project: str) -> str:
     sections: list[str] = []
     summary_rows: list[str] = []
 
-    for rel in files:
-        fp = safe_path(project, rel)
+    md_dir = get_markdowns_dir(project).resolve()
+    for stored in files:
+        fp = safe_path(project, stored)
         if not fp.exists():
             continue
+        try:
+            rel = fp.resolve().relative_to(md_dir).as_posix()
+        except ValueError:
+            rel = fp.resolve().as_posix()
 
         try:
             stats = compute_stats(fp)

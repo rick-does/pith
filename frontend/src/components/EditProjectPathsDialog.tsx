@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { fetchProjectPaths, fetchProjectMd, updateProjectPaths, saveProjectMd, renameProject, browseStartDir, browseDirs } from "../api";
+import { fetchProjectPaths, fetchProjectMd, updateProjectPaths, saveProjectMd, browseStartDir, browseDirs } from "../api";
 
 interface Props {
   project: string;
@@ -23,7 +23,6 @@ function extractTitle(content: string): string {
 
 export default function EditProjectPathsDialog({ project, allowYaml, onSaved, onClose }: Props) {
   const [title, setTitle] = useState("");
-  const [dir, setDir] = useState(project);
   const [mdPath, setMdPath] = useState("");
   const [originalMdPath, setOriginalMdPath] = useState("");
   const [confirmingMove, setConfirmingMove] = useState(false);
@@ -86,20 +85,13 @@ export default function EditProjectPathsDialog({ project, allowYaml, onSaved, on
   const normDir = (p: string) => p.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
   const handleSubmit = async () => {
-    const newDir = dir.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
-    if (!newDir) { setError("Project ID is required"); return; }
     if (!mdPath.trim() || !yamlFile.trim()) { setError("Both path fields are required"); return; }
     if (!confirmingMove && normDir(mdPath) !== normDir(originalMdPath)) { setConfirmingMove(true); return; }
     setConfirmingMove(false);
     try {
-      let currentName = project;
-      if (newDir !== project) {
-        await renameProject(project, newDir);
-        currentName = newDir;
-      }
-      await updateProjectPaths(currentName, mdPath.trim(), yamlFile.trim());
-      if (title.trim()) await saveProjectMd(currentName, `# ${title.trim()}\n`);
-      await onSaved(currentName);
+      await updateProjectPaths(project, mdPath.trim(), yamlFile.trim());
+      if (title.trim()) await saveProjectMd(project, `# ${title.trim()}\n`);
+      await onSaved(project);
     } catch (e: any) {
       setError(e.message ?? "Failed to update project");
     }
@@ -170,7 +162,7 @@ export default function EditProjectPathsDialog({ project, allowYaml, onSaved, on
     );
   }
 
-  const canSubmit = !loading && !!dir.trim() && !!mdPath.trim() && !!yamlFile.trim();
+  const canSubmit = !loading && !!mdPath.trim() && !!yamlFile.trim();
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 500, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "10vh" }}>
@@ -187,12 +179,6 @@ export default function EditProjectPathsDialog({ project, allowYaml, onSaved, on
                   onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
                   placeholder="My Documentation"
                   style={{ ...inputStyle, width: "100%" }} />
-              </div>
-              <div>
-                <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Project ID <span style={{ color: "#aaa" }}>(names the project's settings folder)</span></div>
-                <input value={dir} onChange={e => { setDir(e.target.value); setError(""); }}
-                  onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
-                  style={{ ...inputStyle, width: "100%", fontFamily: "monospace" }} />
               </div>
               <div>
                 <div style={{ fontSize: 12, color: "#888", marginBottom: 3 }}>Markdowns folder</div>

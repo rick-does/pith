@@ -6,6 +6,8 @@
 
 ## Done (this session)
 
+- [x] New Project dialog: markdowns folder box prefilled with the full default path, kept in sync with the title until edited/browsed; placeholder dropped
+
 - [x] Filter missing projects from Open Project dialog and recent projects menu
 - [x] Clean up stale `~/.pith/projects/` metadata dirs when markdowns dir is gone
 - [x] Remove legacy `roots` and `active_root` fields from config.json on load

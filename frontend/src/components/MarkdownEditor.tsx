@@ -8,7 +8,7 @@ import MermaidBlock from "./MermaidBlock";
 import type { BrokenLink } from "../api";
 import { encPath } from "../api";
 import { initSpellWorker, addWordToWorker } from "../spellcheck";
-import { basename, fullPath } from "../treeHelpers";
+import { basename, fullPath, pathWithin } from "../treeHelpers";
 
 export interface MarkdownEditorHandle {
   insertText: (text: string) => void;
@@ -249,7 +249,8 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function Markdown
                 img({ src, alt, ...props }) {
                   let resolved = src;
                   if (project && src && !/^[a-zA-Z][a-zA-Z0-9+.-]*:|^\//.test(src)) {
-                    const parts = path.split("/").slice(0, -1);
+                    const mdRel = markdownsDir ? pathWithin(fullPath(path, yamlDir), markdownsDir) : null;
+                    const parts = (mdRel ?? path).split("/").slice(0, -1);
                     for (const seg of src.split("/")) {
                       if (seg === "..") parts.pop();
                       else if (seg !== ".") parts.push(seg);

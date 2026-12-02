@@ -8,7 +8,7 @@ A project is one folder of markdown files, called its markdowns folder, plus a h
 
 ## How projects work
 
-All of a project's files live in its markdowns folder, including files in subfolders. Each project stores a small amount of metadata in `~/.pith/projects/<project-id>/`: where the markdowns folder is, the hierarchy (`tree.yaml`), and which template the project uses. Your markdown files stay where they are. PiTH moves a file only when you archive or rename it, and moves the folder only when you change its location in **Edit project paths**.
+All of a project's files live in its markdowns folder, including files in subfolders. PiTH keeps the project's hierarchy (`tree.yaml`) and Unlinked list (`unlinked.yaml`) in a `.pith` folder inside the markdowns folder, so the folder holds the whole project. Paths in those files are relative to the `.pith` folder, for example `../intro.md`. PiTH lists every project, with its title, markdowns folder and settings, in one file, `~/.pith/.pith-projects`. Your markdown files stay where they are. PiTH moves a file only when you archive or rename it, and moves the folder only when you change its location in **Edit project paths**.
 
 ## The project chip
 
@@ -18,27 +18,27 @@ The orange chip at the top of the hierarchy pane shows the current project name.
 
 1. Click **⋮** on the project chip
 2. Click **Projects → New project**
-3. Enter a project title
-4. Optionally browse to a **markdowns folder**: the folder where your `.md` files live or will live. If you leave it blank, PiTH creates `~/pith-projects/<project-id>/markdowns`.
+3. Enter a project title. You must enter one before you can choose a folder.
+4. Check the **markdowns folder**: the folder where your `.md` files live or will live. It starts as your `~/pith-projects` folder (shown as the full path) and becomes `~/pith-projects/<project-id>/markdowns` as you type the title. Browse or edit the box to use a different folder.
 5. Click **Create**
 
-If you pick a folder that already has `.md` files, they appear in the [Unlinked pane](unlinked-files.md), ready for you to arrange.
+If you pick a folder that already has `.md` files, they appear in the [Unlinked pane](unlinked-files.md), ready for you to arrange. If the folder already has a `.pith` folder, for example one copied from another project, PiTH uses the hierarchy and Unlinked list in it.
 
-The project ID is made from the title and names the project's metadata folder. To change it, click **Advanced**. If a project with that ID already exists, PiTH shows an error, opens **Advanced**, and creates nothing. Change the ID and click **Create** again.
+A folder can belong to only one project. If you pick a folder that is already a project, PiTH shows an error and creates nothing.
 
 New projects start with templates off. See [Turning templates on or off](frontmatter.md#turning-templates-on-or-off).
 
-PiTH creates the markdowns folder if it does not exist, and keeps the project's `tree.yaml` in `~/.pith/projects/<project-id>/`.
+PiTH creates the markdowns folder if it does not exist.
 
 ## Auto-discovery
 
 PiTH automatically picks up any folder you place inside `~/pith-projects/`, with no dialog required. PiTH scans that location every few seconds and registers any new folder that contains at least one `.md` file.
 
 - The folder you dropped becomes the project's markdowns folder, so existing files and new files live in the same place.
-- Its files start in the [Unlinked pane](unlinked-files.md).
-- PiTH keeps the hierarchy in `~/.pith/projects/<project-id>/`, not in your folder. A YAML file in the folder is ignored and left untouched.
+- Its files start in the [Unlinked pane](unlinked-files.md), unless the folder already has a `.pith` folder, in which case PiTH uses it.
+- PiTH keeps the hierarchy in the folder's `.pith` folder. Any other YAML file in the folder is ignored and left untouched.
 
-The project appears in the Projects flyout automatically once discovered. It takes the folder name as its project ID (e.g. a folder called `my-docs` becomes the project `my-docs`, or `my-docs-2` if that ID is taken). You can rename it or move its folder via **Edit project paths**.
+The project appears in the Projects flyout automatically once discovered. It takes the folder name as its title. You can rename it or move its folder via **Edit project paths**.
 
 ## Switching projects
 
@@ -57,14 +57,13 @@ If a project's markdowns folder can't be found, for example because it's on a dr
 To change any of a project's core settings, click **⋮ → Projects → Edit project paths**. The dialog lets you update:
 
 - **Project title**: the display name shown in the chip and project lists
-- **Project ID**: names the metadata folder; changing it renames `~/.pith/projects/<project-id>/`
-- **Markdowns folder**: if the new path does not exist, PiTH moves the current folder and all its files there. If it already exists, PiTH uses it as the project's folder and moves nothing. When you change this field, the dialog explains which will happen, and you click **Save** a second time to confirm.
+- **Markdowns folder**: if the new path does not exist, PiTH moves the current folder, including its `.pith` folder, and all its files there. If it already exists, PiTH uses it as the project's folder and moves nothing. When you change this field, the dialog explains which will happen, and you click **Save** a second time to confirm.
 
-Click **Save** to apply. If the ID changed, PiTH reloads to show the new name.
+Click **Save** to apply.
 
 ## Renaming a project
 
-Double-click the project chip to open the project notes editor. Double-click the project name in the editor toolbar to rename it. The metadata directory is renamed to match; your markdown files are not moved.
+Double-click the project chip to open the project notes editor. Double-click the project name in the editor toolbar to rename it. Your markdown files are not moved.
 
 ## Project notes
 
@@ -72,7 +71,7 @@ Each project has a notes file for a description or anything else you want to kee
 
 ## Removing a project from PiTH
 
-Clicking the trash icon next to a project in the Projects flyout removes it from PiTH — the metadata folder at `~/.pith/projects/<project-name>/` is deleted and the project disappears from all lists. Your markdown files remain untouched.
+Clicking the trash icon next to a project in the Projects flyout removes it from PiTH: it is removed from `~/.pith/.pith-projects` and disappears from all lists. Your markdown files and the folder's `.pith` folder remain untouched, so you can add the folder back as a project later.
 
 **Note:** if the project's directory is inside `~/pith-projects/` and the files are still there, PiTH rediscovers it automatically and re-registers it within a few seconds. To remove a project permanently, delete or move the directory out of `~/pith-projects/` first, then remove it from PiTH — or archive it instead (see below).
 

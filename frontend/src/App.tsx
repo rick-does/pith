@@ -1075,8 +1075,6 @@ export default function App() {
 
       {newProjectOpen && (
         <NewProjectDialog
-          currentProject={currentProject}
-          allowYaml={filesOutside}
           onCreated={async (dirName) => {
             const ps = await listProjects();
             setProjects(ps.filter(isUsableProject));

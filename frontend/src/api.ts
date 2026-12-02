@@ -30,7 +30,7 @@ export async function openImagesFolder(project: string): Promise<void> {
   if (!r.ok) throw new Error("Failed to open images folder");
 }
 
-export async function fetchConfig(): Promise<{ recent_projects: string[]; prefs: Record<string, unknown>; active_project?: string | null; files_outside_markdowns_dir?: boolean }> {
+export async function fetchConfig(): Promise<{ recent_projects: string[]; prefs: Record<string, unknown>; active_project?: string | null; files_outside_markdowns_dir?: boolean; pith_projects_dir?: string }> {
   const r = await fetch(`${BASE}/config`);
   if (!r.ok) throw new Error("Failed to fetch config");
   return r.json();
@@ -125,7 +125,7 @@ export async function setProjectTemplates(name: string, enabled: boolean): Promi
   if (!r.ok) throw new Error("Failed to update template setting");
 }
 
-export async function createProject(name: string, markdownsDir?: string, treeYaml?: string): Promise<void> {
+export async function createProject(name: string, markdownsDir?: string, treeYaml?: string): Promise<string> {
   const r = await fetch(`${BASE}/projects/${name}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -135,6 +135,7 @@ export async function createProject(name: string, markdownsDir?: string, treeYam
     const err = await r.json().catch(() => ({}));
     throw new Error(err.detail ?? "Failed to create project");
   }
+  return (await r.json()).name ?? name;
 }
 
 export async function deleteProject(name: string): Promise<void> {
@@ -396,7 +397,7 @@ export async function browseStartDir(project?: string): Promise<string> {
   return data.path ?? "";
 }
 
-export async function browseDirs(path: string = "", fileExt?: string): Promise<{ path: string; parent: string | null; dirs: string[]; files: string[] }> {
+export async function browseDirs(path: string = "", fileExt?: string): Promise<{ path: string; parent: string | null; dirs: string[]; files: string[]; exists?: boolean }> {
   const params = new URLSearchParams({ path });
   if (fileExt) params.set("file_ext", fileExt);
   const r = await fetch(`${BASE}/browse/dirs?${params}`);

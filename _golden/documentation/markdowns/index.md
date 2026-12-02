@@ -12,7 +12,7 @@ A folder of markdown files has no structure beyond file names. As it grows, it g
 
 ## What PiTH does
 
-PiTH keeps a hierarchy for a folder of markdown files, and you work with it visually: drag files to [reorder and nest them](hierarchy.md), and promote [unlinked files](unlinked-files.md) into the tree. PiTH stores the hierarchy in its own YAML file, kept out of your folder.
+PiTH keeps a hierarchy for a folder of markdown files, and you work with it visually: drag files to [reorder and nest them](hierarchy.md), and promote [unlinked files](unlinked-files.md) into the tree. PiTH stores the hierarchy in a YAML file in a `.pith` folder inside your markdowns folder.
 
 Opening a file launches a multi-tab editor with a live rendered preview, vi keybindings, and syntax highlighting. Mermaid diagram code blocks render as actual diagrams in the preview. Multiple files can be open simultaneously as tabs; they persist across sessions.
 
@@ -24,7 +24,7 @@ PiTH also includes:
 - [File structure templates](editing.md#template) — define required headings; new files are pre-populated automatically
 - [HTML/PDF export](import-export.md) — the whole project as one document, in hierarchy order
 
-A project is one folder of markdown files, wherever it already lives. PiTH stores only lightweight metadata in `~/.pith/projects/`. See [Projects](projects.md).
+A project is one folder of markdown files, wherever it already lives. PiTH lists your projects in `~/.pith/.pith-projects`. See [Projects](projects.md).
 
 ## How this documentation works
 

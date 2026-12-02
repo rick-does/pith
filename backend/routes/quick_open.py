@@ -4,9 +4,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ..config import PROJECTS_META_DIR, files_outside_markdowns_dir, push_recent_project
+from ..config import files_outside_markdowns_dir, push_recent_project
 from ..names import memorable_name
-from ..utils import create_project, project_exists, get_collection_file
+from ..utils import create_project, project_exists, get_collection_file, load_registry
 
 router = APIRouter()
 
@@ -27,15 +27,13 @@ async def api_quick_open_yaml(request: Request):
         raise HTTPException(400, "File must be .yaml or .yml")
 
     resolved = str(p.resolve())
-    if PROJECTS_META_DIR.exists():
-        for entry in PROJECTS_META_DIR.iterdir():
-            if entry.is_dir() and (entry / ".pith-project").exists():
-                try:
-                    if str(get_collection_file(entry.name).resolve()) == resolved:
-                        push_recent_project(entry.name)
-                        return {"project_name": entry.name}
-                except Exception:
-                    pass
+    for entry in load_registry():
+        try:
+            if str(get_collection_file(entry).resolve()) == resolved:
+                push_recent_project(entry)
+                return {"project_name": entry}
+        except Exception:
+            pass
 
     markdowns_dir = str(p.parent / "markdowns")
 

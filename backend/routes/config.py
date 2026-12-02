@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Request
 
 from ..config import (
@@ -31,6 +33,7 @@ async def get_config():
         "active_project": cfg.get("active_project"),
         "prefs": cfg.get("prefs", {}),
         "files_outside_markdowns_dir": files_outside_markdowns_dir(),
+        "pith_projects_dir": str(Path.home() / "pith-projects"),
     }
 
 

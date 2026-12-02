@@ -23,6 +23,9 @@ from ..utils import (
     rename_project,
     read_project_md_body,
     list_projects,
+    get_markdowns_dir,
+    load_registry,
+    unique_project_id,
 )
 
 router = APIRouter()
@@ -167,8 +170,7 @@ async def api_set_project_tight(name: str, request: Request):
 
 @router.post("/api/projects/{name}")
 async def api_create_project(name: str, request: Request):
-    if project_exists(name):
-        raise HTTPException(409, f'A project named "{name}" already exists')
+    name = unique_project_id(name)
     data = await request.json()
     markdowns_dir = data.get("markdowns_dir", "").strip() or None
     tree_yaml = data.get("tree_yaml", "").strip() or None
@@ -176,6 +178,9 @@ async def api_create_project(name: str, request: Request):
         raise HTTPException(400, "A YAML file can't be used to create a project")
     if markdowns_dir:
         _guard_markdowns_dir(markdowns_dir)
+        target = Path(markdowns_dir).resolve()
+        if any(get_markdowns_dir(p).resolve() == target for p in load_registry()):
+            raise HTTPException(409, "That folder is already a project")
     create_project(name, markdowns_dir, tree_yaml)
     return {"status": "created", "name": name}
 
@@ -283,4 +288,4 @@ async def api_browse_dirs(path: str = "", file_ext: str = "md"):
     except (PermissionError, FileNotFoundError, NotADirectoryError):
         dirs = []
         files = []
-    return {"path": path, "parent": parent, "dirs": dirs, "files": files}
+    return {"path": path, "parent": parent, "dirs": dirs, "files": files, "exists": os.path.isdir(path)}

@@ -13,11 +13,11 @@ from ..utils import (
     archive_file,
     get_images_dir,
     get_markdowns_dir,
-    get_project_md,
     get_unlinked_nodes,
     load_collection,
     load_unified_template,
     project_exists,
+    read_project_md_body,
     rename_file,
     safe_path,
     save_collection,
@@ -39,9 +39,12 @@ async def api_get_markdown(project: str, file_path: str):
 
 @router.post("/api/projects/{project}/markdown/{file_path:path}")
 async def api_create_markdown(project: str, file_path: str):
-    from ..utils import get_collection_file
-    md_dir = get_markdowns_dir(project)
-    fp = (md_dir / file_path).resolve()
+    from ..utils import get_path_base, to_stored_path
+    md_dir = get_markdowns_dir(project).resolve()
+    fp = (get_path_base(project) / file_path).resolve()
+    pith_dir = md_dir / ".pith"
+    if (md_dir != fp.parent and md_dir not in fp.parents) or pith_dir == fp.parent or pith_dir in fp.parents:
+        fp = (md_dir / file_path).resolve()
     if fp.exists():
         raise HTTPException(409, "File already exists")
     fp.parent.mkdir(parents=True, exist_ok=True)
@@ -56,9 +59,7 @@ async def api_create_markdown(project: str, file_path: str):
     else:
         content = f"# {title}\n"
     fp.write_text(content, encoding="utf-8")
-    import os as _os
-    md_rel = Path(_os.path.relpath(fp, md_dir.resolve())).as_posix()
-    return {"path": md_rel, "status": "created"}
+    return {"path": to_stored_path(project, fp), "status": "created"}
 
 
 @router.put("/api/projects/{project}/markdown/{file_path:path}")
@@ -89,9 +90,9 @@ async def api_archive_markdown(project: str, file_path: str):
     # treat it as an internal file so it gets properly archived (not just dereferenced).
     if fp_norm.is_absolute():
         try:
-            from ..utils import get_path_base
-            rel = fp_norm.resolve().relative_to(get_path_base(project))
-            file_path = rel.as_posix()
+            from ..utils import to_stored_path
+            fp_norm.resolve().relative_to(get_markdowns_dir(project).resolve())
+            file_path = to_stored_path(project, fp_norm)
             fp_norm = Path(file_path)
         except (ValueError, OSError):
             pass  # truly external
@@ -205,37 +206,16 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
 
 @router.get("/api/projects/{project}/project-md")
 async def api_get_project_md(project: str):
-    pmd = get_project_md(project)
-    if not pmd.exists():
-        return {"content": ""}
-    return {"content": pmd.read_text(encoding="utf-8")}
+    return {"content": read_project_md_body(project)}
 
 
 @router.put("/api/projects/{project}/project-md")
 async def api_save_project_md(project: str, request: Request):
-    from ..utils import parse_frontmatter, format_project_md, get_collection_file
-    pmd = get_project_md(project)
-    pmd.parent.mkdir(parents=True, exist_ok=True)
+    from ..utils import update_project_meta
+    if not project_exists(project):
+        raise HTTPException(404, "Project not found")
     data = await request.json()
-    new_content = data.get("content", "")
-    if pmd.exists():
-        meta, _ = parse_frontmatter(pmd.read_text(encoding="utf-8"))
-        if meta:
-            from pathlib import Path as _Path
-            _, new_body = parse_frontmatter(new_content)
-            tree_yaml_val = meta.get("tree_yaml")
-            markdowns_dir_val = meta.get("markdowns_dir")
-            template_val = meta.get("template")
-            new_content = format_project_md(
-                body=new_body,
-                tree_yaml=_Path(str(tree_yaml_val)) if tree_yaml_val else get_collection_file(project),
-                markdowns_dir=_Path(str(markdowns_dir_val)) if markdowns_dir_val else get_markdowns_dir(project),
-                template=_Path(str(template_val)) if template_val else None,
-                archived=bool(meta.get("archived", False)),
-                templates=meta.get("templates"),
-                tight=meta.get("tight"),
-            )
-    pmd.write_text(new_content, encoding="utf-8")
+    update_project_meta(project, body=data.get("content", ""))
     return {"status": "saved"}
 
 

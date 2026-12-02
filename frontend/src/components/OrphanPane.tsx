@@ -75,9 +75,9 @@ export default function OrphanPane({
     if (!name.endsWith(".md")) name += ".md";
     if (/[/\\<>:"|?*]/.test(name.replace(/\.md$/, ""))) { setCreateError("Invalid filename characters"); return; }
     try {
-      await createFile(currentProject, name);
+      const { path: created } = await createFile(currentProject, name);
       const fresh = await fetchCollection(currentProject);
-      const [newRoot] = removeNode(fresh.root, name);
+      const [newRoot] = removeNode(fresh.root, created);
       await saveCollection(currentProject, { root: reorder(newRoot) });
       setCreatingFile(false); setNewFileName(""); setCreateError("");
       await onRefresh();

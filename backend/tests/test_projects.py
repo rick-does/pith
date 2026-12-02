@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import quote
 
 import yaml
 
@@ -11,6 +12,14 @@ def _write(path: Path, text: str) -> Path:
     return path
 
 
+def _q(path: str) -> str:
+    return quote(path, safe="")
+
+
+def _registry() -> dict:
+    return yaml.safe_load(config.PROJECTS_FILE.read_text(encoding="utf-8")) or {}
+
+
 def _orphan_paths(client, project):
     return sorted(o["path"] for o in client.get(f"/api/projects/{project}/orphans").json())
 
@@ -20,9 +29,35 @@ def test_default_project(client, home):
     md_dir = home / "pith-projects" / "p1" / "markdowns"
     assert md_dir.is_dir()
     assert (md_dir / "new-project-guide.md").exists()
-    assert (config.PROJECTS_META_DIR / "p1" / "tree.yaml").exists()
-    assert client.post("/api/projects/p1/markdown/a.md").json()["path"] == "a.md"
-    assert "a.md" in _orphan_paths(client, "p1")
+    tree = yaml.safe_load((md_dir / ".pith" / "tree.yaml").read_text(encoding="utf-8"))
+    assert tree["root"][0]["path"] == "../new-project-guide.md"
+    assert client.post("/api/projects/p1/markdown/a.md").json()["path"] == "../a.md"
+    assert "../a.md" in _orphan_paths(client, "p1")
+    assert (md_dir / ".pith" / "unlinked.yaml").exists()
+    assert Path(_registry()["p1"]["markdowns_dir"]) == md_dir
+
+
+def test_project_id_made_unique(client, home):
+    assert client.post("/api/projects/dup", json={}).json()["name"] == "dup"
+    assert client.post("/api/projects/dup", json={}).json()["name"] == "dup-2"
+
+
+def test_folder_can_only_be_one_project(client, home):
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n")
+    assert client.post("/api/projects/f1", json={"markdowns_dir": str(docs)}).status_code == 200
+    assert client.post("/api/projects/f2", json={"markdowns_dir": str(docs)}).status_code == 409
+
+
+def test_existing_pith_folder_is_reused(client, home):
+    docs = home / "copied"
+    _write(docs / "a.md", "# A\n")
+    _write(docs / "b.md", "# B\n")
+    _write(docs / ".pith" / "tree.yaml", "root:\n- path: ../a.md\n  title: A\n  order: 0\n  children: []\n")
+    _write(docs / ".pith" / "unlinked.yaml", "- path: ../b.md\n  title: B\n  order: 0\n  children: []\n")
+    assert client.post("/api/projects/c1", json={"markdowns_dir": str(docs)}).status_code == 200
+    assert [n["path"] for n in client.get("/api/projects/c1/collection").json()["root"]] == ["../a.md"]
+    assert _orphan_paths(client, "c1") == ["../b.md"]
 
 
 def test_markdowns_dir_at_different_depth(client, home):
@@ -31,10 +66,10 @@ def test_markdowns_dir_at_different_depth(client, home):
     _write(docs / "y.md", "# Y\n\nSee [x](x.md).\n")
     assert client.post("/api/projects/deep", json={"markdowns_dir": str(docs)}).status_code == 200
     orphans = _orphan_paths(client, "deep")
-    assert "x.md" in orphans and "y.md" in orphans
+    assert "../x.md" in orphans and "../y.md" in orphans
 
-    tree = {"root": [{"path": "y.md", "title": "Y", "order": 0, "children": []},
-                     {"path": "x.md", "title": "X", "order": 1, "children": []}]}
+    tree = {"root": [{"path": "../y.md", "title": "Y", "order": 0, "children": []},
+                     {"path": "../x.md", "title": "X", "order": 1, "children": []}]}
     assert client.put("/api/projects/deep/collection", json={"collection": tree}).status_code == 200
 
     export = client.get("/api/projects/deep/export/html").text
@@ -42,7 +77,7 @@ def test_markdowns_dir_at_different_depth(client, home):
     report = client.get("/api/projects/deep/report/html").text
     assert 'id="x-md"' in report
 
-    assert client.post("/api/projects/deep/archive-markdown/x.md").status_code == 200
+    assert client.post(f"/api/projects/deep/archive-markdown/{_q('../x.md')}").status_code == 200
     assert (docs / "_archive" / "x.md").exists()
     archived = client.get("/api/projects/deep/archived").json()
     assert archived == [{"path": "_archive/x.md", "restore_to": "x.md", "exists": False}]
@@ -63,6 +98,23 @@ def test_yaml_features_blocked_when_off(client, home):
     assert client.put("/api/projects/y2/paths", json=paths).status_code == 200
 
 
+def test_moving_markdowns_dir_keeps_paths(client, home):
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n")
+    _write(docs / "b.md", "# B\n")
+    client.post("/api/projects/v1", json={"markdowns_dir": str(docs)})
+    tree = {"root": [{"path": "../a.md", "title": "A", "order": 0, "children": []}]}
+    client.put("/api/projects/v1/collection", json={"collection": tree})
+    _orphan_paths(client, "v1")
+    paths = client.get("/api/projects/v1/paths").json()
+    moved = home / "moved" / "docs"
+    assert client.put("/api/projects/v1/paths", json={**paths, "markdowns_dir": str(moved)}).status_code == 200
+    assert (moved / ".pith" / "tree.yaml").exists()
+    assert client.get("/api/projects/v1/collection").json()["root"][0]["path"] == "../a.md"
+    assert _orphan_paths(client, "v1") == ["../b.md"]
+    assert "tree_yaml" not in _registry()["v1"]
+
+
 def test_yaml_features_allowed_when_on(client, home):
     config.FILES_OUTSIDE_MARKDOWNS_DIR = True
     yaml_file = _write(home / "elsewhere" / "nav.yaml", "pages:\n  - a.md\n")
@@ -79,10 +131,10 @@ def test_auto_discovery_uses_folder_as_markdowns_dir(client, home):
     assert not (drop / "new-project-guide.md").exists()
     paths = client.get("/api/projects/drop/paths").json()
     assert Path(paths["markdowns_dir"]) == drop
-    assert Path(paths["tree_yaml"]) == config.PROJECTS_META_DIR / "drop" / "tree.yaml"
+    assert Path(paths["tree_yaml"]) == drop / ".pith" / "tree.yaml"
     assert stray.read_text(encoding="utf-8") == "something: else\n"
     orphans = _orphan_paths(client, "drop")
-    assert "a.md" in orphans and "sub/b.md" in orphans
+    assert "../a.md" in orphans and "../sub/b.md" in orphans
 
 
 def test_missing_file_is_kept_in_tree(client, home):
@@ -90,18 +142,18 @@ def test_missing_file_is_kept_in_tree(client, home):
     _write(docs / "a.md", "# A\n")
     _write(docs / "b.md", "# B\n")
     client.post("/api/projects/m1", json={"markdowns_dir": str(docs)})
-    tree = {"root": [{"path": "a.md", "title": "A", "order": 0,
-                      "children": [{"path": "b.md", "title": "B", "order": 0, "children": []}]}]}
+    tree = {"root": [{"path": "../a.md", "title": "A", "order": 0,
+                      "children": [{"path": "../b.md", "title": "B", "order": 0, "children": []}]}]}
     client.put("/api/projects/m1/collection", json={"collection": tree})
     (docs / "a.md").unlink()
 
     coll = client.get("/api/projects/m1/collection").json()
     assert coll["root"][0]["missing"] is True
-    assert coll["root"][0]["children"][0]["path"] == "b.md"
+    assert coll["root"][0]["children"][0]["path"] == "../b.md"
 
     client.put("/api/projects/m1/collection", json={"collection": coll})
-    saved = yaml.safe_load((config.PROJECTS_META_DIR / "m1" / "tree.yaml").read_text(encoding="utf-8"))
-    assert saved["root"][0]["path"] == "a.md"
+    saved = yaml.safe_load((docs / ".pith" / "tree.yaml").read_text(encoding="utf-8"))
+    assert saved["root"][0]["path"] == "../a.md"
     assert "missing" not in saved["root"][0]
 
 
@@ -109,12 +161,20 @@ def test_unreachable_project_is_kept(client, home):
     docs = home / "gone"
     _write(docs / "a.md", "# A\n")
     client.post("/api/projects/u1", json={"markdowns_dir": str(docs)})
-    for f in docs.iterdir():
-        f.unlink()
-    docs.rmdir()
+    import shutil
+    shutil.rmtree(docs)
     projects = {p["name"]: p for p in client.get("/api/projects").json()}
     assert projects["u1"]["available"] is False
-    assert (config.PROJECTS_META_DIR / "u1").exists()
+    assert "u1" in _registry()
+
+
+def test_delete_project_keeps_pith_folder(client, home):
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n")
+    client.post("/api/projects/d1", json={"markdowns_dir": str(docs)})
+    assert client.delete("/api/projects/d1").status_code == 200
+    assert "d1" not in _registry()
+    assert (docs / ".pith" / "tree.yaml").exists()
 
 
 def test_rename_does_not_overwrite(client, home):
@@ -122,7 +182,7 @@ def test_rename_does_not_overwrite(client, home):
     _write(docs / "a.md", "# A\n")
     _write(docs / "b.md", "# B\n")
     client.post("/api/projects/r1", json={"markdowns_dir": str(docs)})
-    assert client.post("/api/projects/r1/rename/a.md", json={"new_path": "b.md"}).status_code == 409
+    assert client.post(f"/api/projects/r1/rename/{_q('../a.md')}", json={"new_path": "b.md"}).status_code == 409
     assert (docs / "a.md").read_text(encoding="utf-8") == "# A\n"
     assert (docs / "b.md").read_text(encoding="utf-8") == "# B\n"
 
@@ -143,7 +203,7 @@ def test_link_checker_ignores_non_file_links(client, home):
         "[broken](missing.md)",
     ]))
     client.post("/api/projects/l1", json={"markdowns_dir": str(docs)})
-    broken = client.get("/api/projects/l1/links/validate/a.md").json()
+    broken = client.get(f"/api/projects/l1/links/validate/{_q('../a.md')}").json()
     assert [b["target"] for b in broken] == ["missing.md"]
 
 
@@ -152,10 +212,10 @@ def test_links_rewritten_after_rename(client, home):
     _write(docs / "sub" / "b.md", "# B\n")
     a = _write(docs / "a.md", "# A\n\nSee [b](sub/b.md#part) and [again](sub/b.md).\n")
     client.post("/api/projects/w1", json={"markdowns_dir": str(docs)})
-    new_path = client.post("/api/projects/w1/rename/sub/b.md", json={"new_path": "c.md"}).json()["new_path"]
-    assert new_path == "sub/c.md"
-    incoming = client.get("/api/projects/w1/links/incoming/sub/b.md").json()
-    assert [i["path"] for i in incoming] == ["a.md"]
-    result = client.post("/api/projects/w1/links/rewrite", json={"old_path": "sub/b.md", "new_path": new_path}).json()
+    new_path = client.post(f"/api/projects/w1/rename/{_q('../sub/b.md')}", json={"new_path": "c.md"}).json()["new_path"]
+    assert new_path == "../sub/c.md"
+    incoming = client.get(f"/api/projects/w1/links/incoming/{_q('../sub/b.md')}").json()
+    assert [i["path"] for i in incoming] == ["../a.md"]
+    result = client.post("/api/projects/w1/links/rewrite", json={"old_path": "../sub/b.md", "new_path": new_path}).json()
     assert result["count"] == 1
     assert a.read_text(encoding="utf-8") == "# A\n\nSee [b](sub/c.md#part) and [again](sub/c.md).\n"

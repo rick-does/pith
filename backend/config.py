@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_DIR = Path.home() / ".pith"
 CONFIG_FILE = CONFIG_DIR / "config.json"
-PROJECTS_META_DIR = CONFIG_DIR / "projects"
+PROJECTS_FILE = CONFIG_DIR / ".pith-projects"
 TEMPLATES_DIR = CONFIG_DIR / "templates"
 DEFAULT_TEMPLATE_NAME = "default-template.md"
 
@@ -95,8 +95,3 @@ def files_outside_markdowns_dir() -> bool:
 
 def get_default_template_path() -> Path:
     return TEMPLATES_DIR / DEFAULT_TEMPLATE_NAME
-
-
-def get_project_meta_dir(project: str) -> Path:
-    """Per-project metadata dir: ~/.pith/projects/<project>/"""
-    return PROJECTS_META_DIR / project

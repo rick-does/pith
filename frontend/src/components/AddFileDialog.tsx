@@ -53,6 +53,7 @@ export default function AddFileDialog({ currentProject, markdownsDir, allowRefer
     const lastDir = (() => { try { return localStorage.getItem(LAST_DIR_KEY); } catch { return null; } })();
     if (lastDir) {
       browseDirs(lastDir).then(result => {
+        if (result.exists === false) throw new Error("missing");
         navigate(result.path);
       }).catch(() => {
         // last dir no longer accessible, fall back to default
