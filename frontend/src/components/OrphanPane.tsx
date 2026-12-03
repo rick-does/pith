@@ -81,7 +81,7 @@ export default function OrphanPane({
       await saveCollection(currentProject, { root: reorder(newRoot) });
       setCreatingFile(false); setNewFileName(""); setCreateError("");
       await onRefresh();
-      onOpen(name);
+      onOpen(created);
     } catch (e: any) { setCreateError(e.message ?? "Error creating file"); }
   };
 

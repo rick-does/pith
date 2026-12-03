@@ -61,24 +61,54 @@ _source_golden = Path(__file__).parent.parent / "_golden"
 GOLDEN_DIR = _source_golden if _source_golden.exists() else _pkg_golden
 
 
-def load_registry() -> dict:
-    """All registered projects from ~/.pith/.pith-projects: {project_id: {markdowns_dir, title, ...}}."""
-    if not PROJECTS_FILE.exists():
-        return {}
+_YamlLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+# (stat key, parsed registry). Swapped as one tuple so a reader on a worker thread never sees a half-updated pair.
+_registry_cache: tuple[tuple[int, int, int], dict] | None = None
+
+
+def _registry_stat_key() -> tuple[int, int, int] | None:
     try:
-        data = yaml.safe_load(PROJECTS_FILE.read_text(encoding="utf-8"))
+        st = PROJECTS_FILE.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size, st.st_ino)
+
+
+def _cached_registry() -> dict:
+    """Parsed registry, re-read only when the file's mtime, size or identity changes. Callers must not mutate it."""
+    global _registry_cache
+    key = _registry_stat_key()
+    if key is None:
+        _registry_cache = None
+        return {}
+    cache = _registry_cache
+    if cache is not None and cache[0] == key:
+        return cache[1]
+    try:
+        data = yaml.load(PROJECTS_FILE.read_text(encoding="utf-8"), Loader=_YamlLoader)
     except (OSError, yaml.YAMLError):
         return {}
-    return data if isinstance(data, dict) else {}
+    data = data if isinstance(data, dict) else {}
+    _registry_cache = (key, data)
+    return data
+
+
+def load_registry() -> dict:
+    """All registered projects from ~/.pith/.pith-projects: {project_id: {markdowns_dir, title, ...}}."""
+    return {k: dict(v) if isinstance(v, dict) else v for k, v in _cached_registry().items()}
 
 
 def _save_registry(reg: dict) -> None:
+    global _registry_cache
     PROJECTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     PROJECTS_FILE.write_text(yaml.dump(reg, default_flow_style=False, allow_unicode=True, sort_keys=True), encoding="utf-8")
+    key = _registry_stat_key()
+    _registry_cache = (key, {k: dict(v) if isinstance(v, dict) else v for k, v in reg.items()}) if key else None
 
 
 def _read_project_meta(project: str) -> dict:
-    entry = load_registry().get(project)
+    entry = _cached_registry().get(project)
     return dict(entry) if isinstance(entry, dict) else {}
 
 
@@ -125,7 +155,7 @@ def get_hierarchy_backup_file(project: str) -> Path:
 
 
 def project_exists(project: str) -> bool:
-    return project in load_registry()
+    return project in _cached_registry()
 
 
 def templates_enabled(project: str) -> bool:
@@ -174,7 +204,7 @@ def extract_title(content: str) -> str:
 def list_projects() -> list[dict]:
     """Enumerate all registered projects, including archived."""
     result = []
-    for name, meta in sorted(load_registry().items()):
+    for name, meta in sorted(_cached_registry().items()):
         if not isinstance(meta, dict):
             continue
         md_dir = get_markdowns_dir(name)

@@ -1,9 +1,10 @@
+import time
 from pathlib import Path
 from urllib.parse import quote
 
 import yaml
 
-from backend import config
+from backend import config, utils
 
 
 def _write(path: Path, text: str) -> Path:
@@ -35,6 +36,39 @@ def test_default_project(client, home):
     assert "../a.md" in _orphan_paths(client, "p1")
     assert (md_dir / ".pith" / "unlinked.yaml").exists()
     assert Path(_registry()["p1"]["markdowns_dir"]) == md_dir
+
+
+def test_many_projects_list_quickly(client, home):
+    registry = {}
+    for i in range(200):
+        md_dir = home / "many" / f"p{i}"
+        md_dir.mkdir(parents=True)
+        registry[f"p{i}"] = {"title": f"Project {i}", "markdowns_dir": str(md_dir)}
+    config.PROJECTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    config.PROJECTS_FILE.write_text(yaml.dump(registry), encoding="utf-8")
+    start = time.perf_counter()
+    listed = client.get("/api/projects").json()
+    elapsed = time.perf_counter() - start
+    assert len(listed) == 200
+    assert elapsed < 2, f"/api/projects took {elapsed:.2f}s for 200 projects"
+
+
+def test_registry_edited_outside_pith_is_picked_up(client, home):
+    client.post("/api/projects/e1", json={"title": "Before"})
+    assert client.get("/api/projects").json()[0]["title"] == "Before"
+    reg = _registry()
+    reg["e1"]["title"] = "Edited by hand, longer"
+    config.PROJECTS_FILE.write_text(yaml.dump(reg), encoding="utf-8")
+    assert client.get("/api/projects").json()[0]["title"] == "Edited by hand, longer"
+
+
+def test_changing_a_loaded_registry_does_not_change_the_cache(client, home):
+    client.post("/api/projects/c1", json={"title": "Kept"})
+    reg = utils.load_registry()
+    reg["c1"]["title"] = "Changed in memory"
+    reg["ghost"] = {}
+    assert utils.get_project_title("c1") == "Kept"
+    assert not utils.project_exists("ghost")
 
 
 def test_title_and_notes_are_separate(client, home):

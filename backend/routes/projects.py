@@ -39,7 +39,7 @@ def _guard_markdowns_dir(markdowns_dir: str) -> None:
 
 
 @router.get("/api/projects")
-async def api_list_projects():
+def api_list_projects():
     return list_projects()
 
 
