@@ -141,10 +141,12 @@ def test_save_falls_back_to_last_window(client, project, fake_webview, tmp_path)
 
 class LaunchRecorder:
     def __init__(self):
-        self.threads = []
-        self.timers = []
+        self.servers = []
+        self.joined = 0
+        self.browsers = []
         self.popen = []
         self.killed = []
+        self.startup_error = None
 
 
 @pytest.fixture
@@ -152,35 +154,33 @@ def launch(monkeypatch, fake_webview):
     rec = LaunchRecorder()
 
     class FakeThread:
-        def __init__(self, target, daemon=False):
-            self.target = target
-            rec.threads.append(self)
-
-        def start(self):
-            pass
-
         def join(self):
-            pass
+            rec.joined += 1
 
-    class FakeTimer:
-        def __init__(self, delay, fn, args):
-            rec.timers.append((delay, fn, args))
-
-        def start(self):
-            pass
+    def start_server(port):
+        rec.servers.append(port)
+        return FakeThread(), []
 
     fake_webview.started = False
 
     def start():
         fake_webview.started = True
 
+    def create_window(title, url=None, **kwargs):
+        fake_webview.created.append((title, url, kwargs))
+
     fake_webview.start = start
-    monkeypatch.setattr(launcher, "threading", types.SimpleNamespace(Thread=FakeThread, Timer=FakeTimer))
+    fake_webview.create_window = create_window
+    monkeypatch.setattr(launcher, "_setup_logging", lambda: None)
+    monkeypatch.setattr(launcher, "_start_server", start_server)
+    monkeypatch.setattr(launcher, "_wait_for_server", lambda url, thread, errors: rec.startup_error)
     monkeypatch.setattr(launcher, "_kill_existing", rec.killed.append)
     monkeypatch.setattr(launcher, "_setup_signals", lambda: None)
+    monkeypatch.setattr(launcher.webbrowser, "open", rec.browsers.append)
     monkeypatch.setattr(launcher.subprocess, "Popen", lambda cmd: rec.popen.append(cmd))
 
-    def run(platform, *argv, wsl=False):
+    def run(platform, *argv, wsl=False, startup_error=None):
+        rec.startup_error = startup_error
         monkeypatch.setattr(launcher.sys, "platform", platform)
         monkeypatch.setattr(launcher.sys, "argv", ["pith", *argv])
         monkeypatch.setattr(launcher, "_is_wsl", lambda: wsl)
@@ -194,27 +194,132 @@ def launch(monkeypatch, fake_webview):
 def test_launcher_opens_desktop_window(launch, fake_webview, platform):
     rec = launch(platform, "--port", "5123")
     assert rec.killed == [5123]
+    assert rec.servers == [5123]
     assert fake_webview.created == [("PiTH", "http://127.0.0.1:5123", {"width": 1400, "height": 900})]
     assert fake_webview.started
-    assert len(rec.threads) == 1
-    assert rec.timers == [] and rec.popen == []
+    assert rec.browsers == [] and rec.popen == []
 
 
 @pytest.mark.parametrize("platform", ["win32", "darwin"])
 def test_launcher_server_flag_opens_browser(launch, fake_webview, platform):
     rec = launch(platform, "--server", "--port", "5124")
     assert fake_webview.created == [] and not fake_webview.started
-    [(delay, fn, args)] = rec.timers
-    assert fn is launcher.webbrowser.open and args == ["http://127.0.0.1:5124"]
+    assert rec.browsers == ["http://127.0.0.1:5124"]
     assert rec.popen == []
+    assert rec.joined == 1
 
 
 def test_launcher_linux_uses_browser_mode(launch, fake_webview, capsys):
     rec = launch("linux")
     assert fake_webview.created == []
-    assert rec.timers == [] and rec.popen == []
+    assert rec.browsers == [] and rec.popen == []
     out = capsys.readouterr().out
     assert "Open your browser to http://127.0.0.1:5000" in out
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin"])
+def test_launcher_shows_startup_failure_in_a_window(launch, fake_webview, platform):
+    with pytest.raises(SystemExit) as exc:
+        launch(platform, startup_error="address already in use")
+    assert exc.value.code == 1
+    [(title, url, kwargs)] = fake_webview.created
+    assert url is None
+    assert "PiTH could not start: address already in use" in kwargs["html"]
+    assert fake_webview.started
+
+
+@pytest.mark.parametrize("platform,wsl", [("linux", False), ("linux", True), ("win32", False)])
+def test_launcher_startup_failure_in_server_mode_exits_nonzero(launch, fake_webview, platform, wsl, caplog):
+    with pytest.raises(SystemExit) as exc:
+        launch(platform, "--server", wsl=wsl, startup_error="boom")
+    assert exc.value.code == 1
+    assert fake_webview.created == []
+    assert "PiTH could not start: boom" in caplog.text
+
+
+@pytest.fixture
+def fake_uvicorn(monkeypatch):
+    mod = types.ModuleType("uvicorn")
+    mod.calls = []
+    mod.raise_exc = None
+
+    def run(app, **kwargs):
+        mod.calls.append((app, kwargs))
+        if mod.raise_exc:
+            raise mod.raise_exc
+
+    mod.run = run
+    monkeypatch.setitem(sys.modules, "uvicorn", mod)
+    return mod
+
+
+def test_server_binds_to_localhost_only(fake_uvicorn):
+    thread, errors = launcher._start_server(5300)
+    thread.join(5)
+    [(app, kwargs)] = fake_uvicorn.calls
+    assert app == "backend.main:app"
+    assert kwargs["host"] == "127.0.0.1"
+    assert kwargs["port"] == 5300
+    assert kwargs["log_config"] is None
+    assert errors == []
+
+
+def test_server_startup_exit_is_recorded(fake_uvicorn):
+    fake_uvicorn.raise_exc = SystemExit(3)
+    thread, errors = launcher._start_server(5301)
+    thread.join(5)
+    assert errors == ["SystemExit(3)"]
+
+
+def _health_server():
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/health" else 404)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_wait_for_server_returns_none_once_healthy():
+    import threading
+    srv = _health_server()
+    alive = threading.Event()
+    t = threading.Thread(target=alive.wait, daemon=True)
+    t.start()
+    try:
+        assert launcher._wait_for_server(f"http://127.0.0.1:{srv.server_port}", t, [], timeout=5) is None
+    finally:
+        alive.set()
+        srv.shutdown()
+
+
+def test_wait_for_server_reports_a_dead_server_thread():
+    import threading
+    t = threading.Thread(target=lambda: None)
+    t.start()
+    t.join()
+    assert launcher._wait_for_server("http://127.0.0.1:9", t, ["SystemExit(1)"], timeout=5) == "SystemExit(1)"
+    assert launcher._wait_for_server("http://127.0.0.1:9", t, [], timeout=5) == "the server stopped during startup"
+
+
+def test_wait_for_server_times_out():
+    import threading
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait, daemon=True)
+    t.start()
+    try:
+        assert launcher._wait_for_server("http://127.0.0.1:9", t, [], timeout=1) == \
+            "the server did not respond within 1 seconds"
+    finally:
+        stop.set()
 
 
 NETSTAT = """
@@ -240,6 +345,17 @@ def test_listening_pids_match_the_exact_local_port():
     assert launcher._listening_pids("", 5000) == set()
 
 
+def test_listening_pids_work_on_translated_netstat():
+    german = """
+Aktive Verbindungen
+
+  Proto  Lokale Adresse         Remoteadresse          Status           PID
+  TCP    0.0.0.0:5000           0.0.0.0:0              ABHÖREN          888
+  TCP    127.0.0.1:5000         127.0.0.1:6000         HERGESTELLT      111
+"""
+    assert launcher._listening_pids(german, 5000) == {888}
+
+
 def test_kill_existing_kills_only_the_port_owner(monkeypatch):
     calls = []
     outputs = iter([NETSTAT, ""])
@@ -262,4 +378,4 @@ def test_launcher_wsl_opens_windows_browser(launch, fake_webview):
     rec = launch("linux", wsl=True)
     assert fake_webview.created == []
     assert rec.popen == [["cmd.exe", "/c", "start", "http://127.0.0.1:5000"]]
-    assert rec.timers == []
+    assert rec.browsers == []

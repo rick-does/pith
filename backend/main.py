@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .utils import PathOutsideProject, ensure_default_template
 from .routes.config import router as config_router
@@ -26,6 +27,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="PiTH", lifespan=lifespan)
+
+# Only answer requests addressed to the loopback names, so a web page using DNS rebinding can't reach the API.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
 @app.exception_handler(ValueError)
