@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { fetchProjectPaths, fetchProjectMd, updateProjectPaths, saveProjectMd, browseStartDir, browseDirs } from "../api";
+import { fetchProjectPaths, updateProjectPaths, browseStartDir, browseDirs } from "../api";
 
 interface Props {
   project: string;
@@ -13,12 +13,6 @@ type BrowserTarget = "markdowns" | "yaml";
 function joinPath(dir: string, name: string): string {
   const sep = dir.includes("\\") ? "\\" : "/";
   return dir.replace(/[\\/]+$/, "") + sep + name;
-}
-
-function extractTitle(content: string): string {
-  const body = content.replace(/^---[\s\S]*?---\n?/, "");
-  const m = body.match(/^#\s+(.+)$/m);
-  return m ? m[1].trim() : "";
 }
 
 export default function EditProjectPathsDialog({ project, allowYaml, onSaved, onClose }: Props) {
@@ -38,12 +32,12 @@ export default function EditProjectPathsDialog({ project, allowYaml, onSaved, on
   const [selectedDir, setSelectedDir] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchProjectPaths(project), fetchProjectMd(project)])
-      .then(([paths, md]) => {
+    fetchProjectPaths(project)
+      .then(paths => {
         setMdPath(paths.markdowns_dir);
         setOriginalMdPath(paths.markdowns_dir);
         setYamlFile(paths.tree_yaml);
-        setTitle(extractTitle(md));
+        setTitle(paths.title);
       })
       .catch(() => setError("Failed to load project"))
       .finally(() => setLoading(false));
@@ -89,8 +83,7 @@ export default function EditProjectPathsDialog({ project, allowYaml, onSaved, on
     if (!confirmingMove && normDir(mdPath) !== normDir(originalMdPath)) { setConfirmingMove(true); return; }
     setConfirmingMove(false);
     try {
-      await updateProjectPaths(project, mdPath.trim(), yamlFile.trim());
-      if (title.trim()) await saveProjectMd(project, `# ${title.trim()}\n`);
+      await updateProjectPaths(project, mdPath.trim(), yamlFile.trim(), title.trim());
       await onSaved(project);
     } catch (e: any) {
       setError(e.message ?? "Failed to update project");

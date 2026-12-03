@@ -16,8 +16,8 @@ from ..utils import (
     get_unlinked_nodes,
     load_collection,
     load_unified_template,
+    get_notes_file,
     project_exists,
-    read_project_md_body,
     rename_file,
     safe_path,
     save_collection,
@@ -206,16 +206,18 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
 
 @router.get("/api/projects/{project}/project-md")
 async def api_get_project_md(project: str):
-    return {"content": read_project_md_body(project)}
+    notes = get_notes_file(project)
+    return {"content": notes.read_text(encoding="utf-8") if notes.exists() else ""}
 
 
 @router.put("/api/projects/{project}/project-md")
 async def api_save_project_md(project: str, request: Request):
-    from ..utils import update_project_meta
     if not project_exists(project):
         raise HTTPException(404, "Project not found")
     data = await request.json()
-    update_project_meta(project, body=data.get("content", ""))
+    notes = get_notes_file(project)
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_text(data.get("content", ""), encoding="utf-8")
     return {"status": "saved"}
 
 

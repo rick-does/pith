@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .utils import get_all_md_files, get_markdowns_dir, read_project_md_body, extract_title, safe_path
+from .utils import get_all_md_files, get_markdowns_dir, get_project_title, safe_path
 from .stats import compute_stats
 from .issues import compute_issues
 from .structure import compute_structure
@@ -8,7 +8,7 @@ from .structure import compute_structure
 def generate_report_html(project: str) -> str:
     files = sorted(f["path"] for f in get_all_md_files(project))
 
-    project_title = extract_title(read_project_md_body(project)) or project
+    project_title = get_project_title(project)
 
     sections: list[str] = []
     summary_rows: list[str] = []

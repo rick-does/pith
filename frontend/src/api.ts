@@ -84,17 +84,17 @@ export async function renameProject(name: string, newName: string): Promise<{ ne
   return r.json();
 }
 
-export async function fetchProjectPaths(name: string): Promise<{ markdowns_dir: string; tree_yaml: string }> {
+export async function fetchProjectPaths(name: string): Promise<{ title: string; markdowns_dir: string; tree_yaml: string }> {
   const r = await fetch(`${BASE}/projects/${encodeURIComponent(name)}/paths`);
   if (!r.ok) throw new Error("Failed to fetch project paths");
   return r.json();
 }
 
-export async function updateProjectPaths(name: string, markdownsDir: string, treeYaml: string): Promise<void> {
+export async function updateProjectPaths(name: string, markdownsDir: string, treeYaml: string, title?: string): Promise<void> {
   const r = await fetch(`${BASE}/projects/${encodeURIComponent(name)}/paths`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ markdowns_dir: markdownsDir, tree_yaml: treeYaml }),
+    body: JSON.stringify({ markdowns_dir: markdownsDir, tree_yaml: treeYaml, title: title ?? "" }),
   });
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
@@ -125,11 +125,11 @@ export async function setProjectTemplates(name: string, enabled: boolean): Promi
   if (!r.ok) throw new Error("Failed to update template setting");
 }
 
-export async function createProject(name: string, markdownsDir?: string, treeYaml?: string): Promise<string> {
+export async function createProject(name: string, markdownsDir?: string, treeYaml?: string, title?: string): Promise<string> {
   const r = await fetch(`${BASE}/projects/${name}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ markdowns_dir: markdownsDir ?? "", tree_yaml: treeYaml ?? "" }),
+    body: JSON.stringify({ markdowns_dir: markdownsDir ?? "", tree_yaml: treeYaml ?? "", title: title ?? "" }),
   });
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));

@@ -33,7 +33,7 @@
 
 6. Answering these questions in a tight definition is useful for economy and your own understanding, but the user's version should breathe more, inviting the user to understand, not demonstrate how tightly the information can be packed. It's the difference between writing to help yourself think/learn and writing to change the way the user sees the world. Definition taxonomy is for the writer's understanding, but is too pedantic for the reader/user.
 
-7. Avoid implementation details at the definition level. That's content. Like the YAML and Markdowns can live anywhere, but the project is always registered at ~/.pith/projects. 
+7. Avoid implementation details at the definition level. That's content. Like the YAML and Markdowns can live anywhere, but the project is always registered in ~/.pith/.pith-projects. 
 
 # Definitions
 

@@ -100,7 +100,7 @@ def get_markdowns_dir(project: str) -> Path:
     override = meta.get("markdowns_dir")
     if override:
         return Path(str(override))
-    return Path.home() / "pith-projects" /project / "markdowns"
+    return Path.home() / "pith-projects" / project
 
 
 def get_pith_dir(project: str) -> Path:
@@ -132,9 +132,12 @@ def templates_enabled(project: str) -> bool:
     return bool(_read_project_meta(project).get("templates", True))
 
 
-def read_project_md_body(project: str) -> str:
-    """The project's info text (its first heading is the project title)."""
-    return str(_read_project_meta(project).get("body", ""))
+def get_project_title(project: str) -> str:
+    return str(_read_project_meta(project).get("title") or project)
+
+
+def get_notes_file(project: str) -> Path:
+    return get_pith_dir(project) / "project-notes.md"
 
 
 def tree_is_pith_owned(project: str) -> bool:
@@ -178,7 +181,7 @@ def list_projects() -> list[dict]:
         coll_file = get_collection_file(name)
         result.append({
             "name": name,
-            "title": extract_title(str(meta.get("body", ""))) or name,
+            "title": get_project_title(name),
             "archived": bool(meta.get("archived", False)),
             "available": md_dir.exists(),
             "templates": bool(meta.get("templates", True)),
@@ -261,8 +264,8 @@ def unique_project_id(base: str) -> str:
     return name
 
 
-def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str | None = None) -> None:
-    md_dir = Path(markdowns_dir) if markdowns_dir else Path.home() / "pith-projects" /name / "markdowns"
+def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str | None = None, title: str | None = None) -> None:
+    md_dir = Path(markdowns_dir) if markdowns_dir else Path.home() / "pith-projects" / name
     had_md_files = md_dir.exists() and any(True for _ in iter_md_files(md_dir))
     md_dir.mkdir(parents=True, exist_ok=True)
 
@@ -282,8 +285,12 @@ def create_project(name: str, markdowns_dir: str | None = None, tree_yaml: str |
             tree_yaml=str(tree_file) if tree_yaml else None,
             template=str(get_default_template_path()),
             templates=False,
-            body=f"# {name}\n",
+            title=title or name,
         )
+        notes = get_notes_file(name)
+        if not notes.exists():
+            notes.parent.mkdir(parents=True, exist_ok=True)
+            notes.write_text(f"# {title or name} Notes\n", encoding="utf-8")
 
 
 def iter_md_files(md_dir: Path):
@@ -722,6 +729,7 @@ def delete_project(name: str) -> None:
 
 def get_project_paths(name: str) -> dict:
     return {
+        "title": get_project_title(name),
         "markdowns_dir": str(get_markdowns_dir(name)),
         "tree_yaml": str(get_collection_file(name)),
     }

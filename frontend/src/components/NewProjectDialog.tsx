@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { createProject, saveProjectMd, browseStartDir, browseDirs, fetchConfig } from "../api";
+import { createProject, browseStartDir, browseDirs, fetchConfig } from "../api";
 
 interface Props {
   onCreated: (dirName: string) => Promise<void>;
@@ -39,7 +39,7 @@ export default function NewProjectDialog({ onCreated, onClose }: Props) {
   }, []);
 
   const projectId = toProjectId(title);
-  const defaultMdPath = projectsDir && projectId ? joinPath(joinPath(projectsDir, projectId), "markdowns") : (projectsDir && joinPath(projectsDir, ""));
+  const defaultMdPath = projectsDir && projectId ? joinPath(projectsDir, projectId) :(projectsDir && joinPath(projectsDir, ""));
   const shownMdPath = mdAuto ? defaultMdPath : mdPath;
 
   const navigate = useCallback(async (path: string) => {
@@ -102,8 +102,7 @@ export default function NewProjectDialog({ onCreated, onClose }: Props) {
     if (!title.trim()) return;
     if (!projectId || projectId === "." || projectId === "..") { setError("Invalid project title"); return; }
     try {
-      const name = await createProject(projectId, shownMdPath.trim() || undefined);
-      await saveProjectMd(name, `# ${title.trim()}\n`);
+      const name = await createProject(projectId, shownMdPath.trim() || undefined, undefined, title.trim());
       await onCreated(name);
     } catch (e: any) {
       setError(e.message ?? "Failed to create project");

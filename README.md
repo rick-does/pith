@@ -8,7 +8,7 @@
 
 A lightweight, local workspace for managing folders of `.md` files.
 
-**PiTH** gives you a visual, drag-and-drop interface for organizing a folder of markdown files into a hierarchy, plus an editor with live preview, search, link checking, and per-file structure checks. Point PiTH at a folder you already have; it keeps the hierarchy in its own `tree.yaml` under `~/.pith/`, out of your folder.
+**PiTH** gives you a visual, drag-and-drop interface for organizing a folder of markdown files into a hierarchy, plus an editor with live preview, search, link checking, and per-file structure checks. Point PiTH at a folder you already have; it keeps the hierarchy in a `.pith` folder inside it, so the project travels with the folder.
 
 ## Features
 
@@ -18,7 +18,7 @@ A lightweight, local workspace for managing folders of `.md` files.
 - **Unlinked file management** — files not in the hierarchy surface automatically; rubber-band, shift-click, and ctrl-click multi-select; multi-drag to hierarchy
 - **Flatten / restore** — flatten the tree to start fresh; restore the saved hierarchy if you change your mind
 - **Safe file operations** — delete asks first and archives the file, with an Archived files view to restore it; renames never overwrite another file and offer to update links that point to the old name
-- **Multiple projects** — switch between folders without losing your place; quick access to the last 5 opened, full searchable list via Open Project; change a project's title, ID, or folder location at any time via Edit Project Paths
+- **Multiple projects** — switch between folders without losing your place; quick access to the last 5 opened, full searchable list via Open Project; change a project's title or folder location at any time via Edit Project Paths
 
 ### Edit and analyze
 
@@ -40,7 +40,7 @@ A lightweight, local workspace for managing folders of `.md` files.
 ### Local and private
 
 - Runs entirely on your machine — no cloud, no accounts, no ongoing cost
-- Your files stay where they are — PiTH stores only lightweight metadata in `~/.pith/projects/` (hierarchy, template, recent projects). It moves a file only when you archive or rename it, and moves a project folder only when you change its location.
+- Your files stay where they are — PiTH adds a `.pith` folder to each project folder (hierarchy, Unlinked list, project notes) and lists your projects in `~/.pith/.pith-projects`. It moves a file only when you archive or rename it, and moves a project folder only when you change its location.
 - Available as a PyPI package or standalone executable
 
 ## Install

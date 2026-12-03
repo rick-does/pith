@@ -11,7 +11,7 @@ PiTH automatically strips Frontmatter from the rendered preview so it doesn't ap
 
 Templates are optional and set per project. New projects start with templates **off**: the project is a YAML hierarchy pointing at plain markdown files, with no frontmatter or heading requirements. Projects created before this setting existed keep templates on.
 
-To change it, click **⋮** on the project chip and choose **Template → Turn templates on** (or **Turn templates off**). The setting is saved in the project's `.pith-project` metadata.
+To change it, click **⋮** on the project chip and choose **Template → Turn templates on** (or **Turn templates off**). The setting is saved in the project's entry in `~/.pith/.pith-projects`.
 
 When templates are off:
 
@@ -32,7 +32,7 @@ Each project points at a template file stored centrally in `~/.pith/templates/`.
 2. **Required headings** — the section headings (h2+) all project files should have
 3. **Body content** — any boilerplate text to optionally append to files
 
-All projects share `default-template.md` unless you change the `template:` field in a project's `.pith-project` metadata. The shipped default is:
+All projects share `default-template.md` unless you change the `template` field in the project's entry in `~/.pith/.pith-projects`. The shipped default is:
 
 ```
 ---

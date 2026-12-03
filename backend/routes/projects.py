@@ -21,7 +21,7 @@ from ..utils import (
     extract_title,
     project_exists,
     rename_project,
-    read_project_md_body,
+    update_project_meta,
     list_projects,
     get_markdowns_dir,
     load_registry,
@@ -147,6 +147,9 @@ async def api_update_project_paths(name: str, request: Request):
         raise HTTPException(400, "The YAML file can't be changed")
     _guard_markdowns_dir(markdowns_dir)
     update_project_paths(name, markdowns_dir, tree_yaml)
+    title = data.get("title", "").strip()
+    if title:
+        update_project_meta(name, title=title)
     return {"status": "updated"}
 
 
@@ -181,7 +184,7 @@ async def api_create_project(name: str, request: Request):
         target = Path(markdowns_dir).resolve()
         if any(get_markdowns_dir(p).resolve() == target for p in load_registry()):
             raise HTTPException(409, "That folder is already a project")
-    create_project(name, markdowns_dir, tree_yaml)
+    create_project(name, markdowns_dir, tree_yaml, title=data.get("title", "").strip() or None)
     return {"status": "created", "name": name}
 
 

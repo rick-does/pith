@@ -17,7 +17,7 @@ from ..utils import (
     extract_title,
     load_collection,
     project_exists,
-    read_project_md_body,
+    get_project_title,
     resolve_link_target,
     safe_path,
 )
@@ -46,11 +46,7 @@ async def api_export_html(project: str):
     if not project_exists(project):
         raise HTTPException(404, "Project not found")
     collection = load_collection(project)
-    project_title = project
-    _t = extract_title(read_project_md_body(project))
-    if _t:
-        project_title = _t
-    project_title = _html.escape(project_title)
+    project_title = _html.escape(get_project_title(project))
 
     ordered: list[tuple] = []
 

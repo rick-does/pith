@@ -14,7 +14,7 @@ import AddFileDialog from "./components/AddFileDialog";
 import QuickOpenYamlDialog from "./components/QuickOpenYamlDialog";
 import { useEditorTabs, TAB_STYLES, TABS_KEY, ACTIVE_TAB_KEY } from "./hooks/useEditorTabs";
 import {
-  listProjects, createProject, archiveProject, deleteProject, renameProject,
+  listProjects, createProject, archiveProject, deleteProject,
   fetchProjectMd, saveProjectMd,
   fetchCollection, saveCollection, fetchMarkdown, saveMarkdown, fetchCollectionYaml,
   fetchOrphans, saveUnlinked, createFile, archiveFile, renameFile,
@@ -964,22 +964,6 @@ export default function App() {
               onViModeChange={setViMode}
               onSave={async (_path, content) => { await saveProjectMd(currentProject, content); }}
               onSaved={async () => { const ps = await listProjects(); setProjects(ps.filter(isUsableProject)); }}
-              onRename={async (_oldName, newName) => {
-                const dirName = newName.trim().replace(/\s+/g, "-").replace(/[/\\<>:"|?*\0]/g, "").toLowerCase();
-                if (!dirName || dirName === currentProject) return;
-                try {
-                  await renameProject(currentProject, dirName);
-                  const ps = await listProjects();
-                  setProjects(ps.filter(isUsableProject));
-                  setRecentProjectNames(prev => prev.map(n => n === currentProject ? dirName : n));
-                  setCurrentProject(dirName);
-                  setLastProject(dirName).catch(() => {});
-                  const text = await fetchProjectMd(dirName);
-                  setProjectMdContent(text);
-                } catch (e: any) {
-                  alert(e.message ?? "Failed to rename project");
-                }
-              }}
               editorTheme={editorTheme}
               onEditorThemeChange={handleEditorThemeChange}
             />

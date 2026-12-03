@@ -26,7 +26,7 @@ def _orphan_paths(client, project):
 
 def test_default_project(client, home):
     assert client.post("/api/projects/p1", json={}).status_code == 200
-    md_dir = home / "pith-projects" / "p1" / "markdowns"
+    md_dir = home / "pith-projects" / "p1"
     assert md_dir.is_dir()
     assert (md_dir / "new-project-guide.md").exists()
     tree = yaml.safe_load((md_dir / ".pith" / "tree.yaml").read_text(encoding="utf-8"))
@@ -35,6 +35,24 @@ def test_default_project(client, home):
     assert "../a.md" in _orphan_paths(client, "p1")
     assert (md_dir / ".pith" / "unlinked.yaml").exists()
     assert Path(_registry()["p1"]["markdowns_dir"]) == md_dir
+
+
+def test_title_and_notes_are_separate(client, home):
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n")
+    name = client.post("/api/projects/my-docs", json={"markdowns_dir": str(docs), "title": "My Docs"}).json()["name"]
+    assert _registry()[name]["title"] == "My Docs"
+    assert "body" not in _registry()[name] and "notes" not in _registry()[name]
+    notes = docs / ".pith" / "project-notes.md"
+    assert client.get(f"/api/projects/{name}/project-md").json()["content"] == "# My Docs Notes\n"
+    client.put(f"/api/projects/{name}/project-md", json={"content": "# Something else\n\nNotes."})
+    assert notes.read_text(encoding="utf-8") == "# Something else\n\nNotes."
+    assert {p["name"]: p for p in client.get("/api/projects").json()}[name]["title"] == "My Docs"
+    paths = client.get(f"/api/projects/{name}/paths").json()
+    assert paths["title"] == "My Docs"
+    client.put(f"/api/projects/{name}/paths", json={**paths, "title": "Renamed"})
+    assert _registry()[name]["title"] == "Renamed"
+    assert notes.read_text(encoding="utf-8") == "# Something else\n\nNotes."
 
 
 def test_project_id_made_unique(client, home):

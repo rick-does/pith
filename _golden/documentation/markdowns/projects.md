@@ -8,7 +8,7 @@ A project is one folder of markdown files, called its markdowns folder, plus a h
 
 ## How projects work
 
-All of a project's files live in its markdowns folder, including files in subfolders. PiTH keeps the project's hierarchy (`tree.yaml`) and Unlinked list (`unlinked.yaml`) in a `.pith` folder inside the markdowns folder, so the folder holds the whole project. Paths in those files are relative to the `.pith` folder, for example `../intro.md`. PiTH lists every project, with its title, markdowns folder and settings, in one file, `~/.pith/.pith-projects`. Your markdown files stay where they are. PiTH moves a file only when you archive or rename it, and moves the folder only when you change its location in **Edit project paths**.
+All of a project's files live in its markdowns folder, including files in subfolders. PiTH keeps the project's hierarchy (`tree.yaml`), Unlinked list (`unlinked.yaml`) and notes (`project-notes.md`) in a `.pith` folder inside the markdowns folder, so the folder holds the whole project. Paths in those files are relative to the `.pith` folder, for example `../intro.md`. PiTH lists every project, with its title, markdowns folder and settings, in one file, `~/.pith/.pith-projects`. Your markdown files stay where they are. PiTH moves a file only when you archive or rename it, and moves the folder only when you change its location in **Edit project paths**.
 
 ## The project chip
 
@@ -63,11 +63,11 @@ Click **Save** to apply.
 
 ## Renaming a project
 
-Double-click the project chip to open the project notes editor. Double-click the project name in the editor toolbar to rename it. Your markdown files are not moved.
+To rename a project, change its **Project title** in [Edit project paths](#editing-project-paths). Your markdown files are not moved.
 
 ## Project notes
 
-Each project has a notes file for a description or anything else you want to keep alongside it. Open it with **⋮ → Projects → Project info**, or double-click the project chip.
+Each project has a notes file, `.pith/project-notes.md` in its markdowns folder, for a description or anything else you want to keep alongside it. A new project's notes start with the heading `# <project title> Notes`. After that the notes are yours: changing the project title doesn't change them, and editing them doesn't change the title. Open them with **⋮ → Projects → Project info**, or double-click the project chip.
 
 ## Removing a project from PiTH
 

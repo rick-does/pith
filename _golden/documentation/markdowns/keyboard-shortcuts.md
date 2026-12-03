@@ -56,4 +56,4 @@ When vi mode is enabled, the following ex commands are available in addition to 
 |--------|-----|
 | Rename a file chip | Click **⋮** on the chip (right-click with tight chips) and choose **Rename** |
 | Rename from the editor | Double-click the filename in the editor toolbar |
-| Rename a project | Double-click the project chip to open project notes, then double-click the project name in the notes editor toolbar |
+| Rename a project | **⋮ → Projects → Edit project paths**, then change the Project title |
