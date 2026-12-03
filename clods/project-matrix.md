@@ -12,7 +12,7 @@ The dialog asks only for a title and a markdowns folder (the box always holds th
 
 | # | Input | `markdowns_dir` (new files) | existing files | `tree.yaml` | Switch |
 |---|-------|---------------------------|----------------|-------------|--------|
-| 1 | default folder | `~/pith-projects/{name}/markdowns/` | — | `{markdowns_dir}/.pith/tree.yaml` | always |
+| 1 | default folder | `~/pith-projects/{name}/` | — | `{markdowns_dir}/.pith/tree.yaml` | always |
 | 2 | chosen folder | given path | given path (an existing `.pith/` is reused) | `{markdowns_dir}/.pith/tree.yaml` | always |
 
 ## Quick Open YAML (switch on only)

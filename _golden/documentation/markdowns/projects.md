@@ -19,7 +19,7 @@ The orange chip at the top of the hierarchy pane shows the current project name.
 1. Click **⋮** on the project chip
 2. Click **Projects → New project**
 3. Enter a project title. You must enter one before you can choose a folder.
-4. Check the **markdowns folder**: the folder where your `.md` files live or will live. It starts as your `~/pith-projects` folder (shown as the full path) and becomes `~/pith-projects/<project-id>/markdowns` as you type the title. Browse or edit the box to use a different folder.
+4. Check the **markdowns folder**: the folder where your `.md` files live or will live. It starts as your `~/pith-projects` folder (shown as the full path) and becomes `~/pith-projects/<project-id>` as you type the title. Browse or edit the box to use a different folder.
 5. Click **Create**
 
 If you pick a folder that already has `.md` files, they appear in the [Unlinked pane](unlinked-files.md), ready for you to arrange. If the folder already has a `.pith` folder, for example one copied from another project, PiTH uses the hierarchy and Unlinked list in it.
