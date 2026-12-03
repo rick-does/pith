@@ -1,0 +1,265 @@
+import sys
+import types
+
+import pytest
+
+from backend import launcher
+
+
+class FakeWindow:
+    def __init__(self, dialog_result=None):
+        self.dialog_result = dialog_result
+        self.dialog_calls = []
+
+    def create_file_dialog(self, dialog_type, save_filename=None):
+        self.dialog_calls.append((dialog_type, save_filename))
+        return self.dialog_result
+
+
+@pytest.fixture
+def fake_webview(monkeypatch):
+    mod = types.ModuleType("webview")
+    mod.windows = []
+    mod.created = []
+    mod.FileDialog = types.SimpleNamespace(SAVE="save")
+    mod.active_window = lambda: mod.windows[-1] if mod.windows else None
+
+    def create_window(title, url, **kwargs):
+        mod.created.append((title, url, kwargs))
+
+    mod.create_window = create_window
+    monkeypatch.setitem(sys.modules, "webview", mod)
+    return mod
+
+
+@pytest.fixture
+def project(client, tmp_path):
+    md = tmp_path / "desk"
+    md.mkdir()
+    (md / "a.md").write_text("# Alpha\n\nBody text.\n", encoding="utf-8")
+    assert client.post("/api/projects/desk", json={"markdowns_dir": str(md), "title": "Desk"}).status_code == 200
+    client.get("/api/projects/desk/orphans")
+    return "desk"
+
+
+@pytest.mark.parametrize("kind,title", [("export", "Export Preview"), ("report", "Scan Project")])
+def test_window_opens_viewer(client, project, fake_webview, kind, title):
+    fake_webview.windows.append(FakeWindow())
+    r = client.post(f"/api/projects/{project}/{kind}/window")
+    assert r.status_code == 200
+    assert r.json() == {"status": "opened"}
+    [(win_title, url, kwargs)] = fake_webview.created
+    assert win_title == f"PiTH — {title}"
+    assert url.endswith(f"/api/projects/{project}/{kind}/viewer")
+    assert kwargs == {"width": 1100, "height": 850}
+
+
+@pytest.mark.parametrize("kind", ["export", "report"])
+def test_window_and_save_409_without_desktop_windows(client, project, fake_webview, kind):
+    assert client.post(f"/api/projects/{project}/{kind}/window").status_code == 409
+    assert client.post(f"/api/projects/{project}/{kind}/save").status_code == 409
+    assert fake_webview.created == []
+
+
+def test_window_and_save_409_without_pywebview(client, project, monkeypatch):
+    monkeypatch.setitem(sys.modules, "webview", None)
+    assert client.post(f"/api/projects/{project}/export/window").status_code == 409
+    assert client.post(f"/api/projects/{project}/export/save").status_code == 409
+
+
+def test_viewer_rejects_unknown_kind_and_project(client, project, fake_webview):
+    fake_webview.windows.append(FakeWindow())
+    assert client.post(f"/api/projects/{project}/bogus/window").status_code == 404
+    assert client.get(f"/api/projects/{project}/bogus/viewer").status_code == 404
+    assert client.post(f"/api/projects/{project}/bogus/save").status_code == 404
+    assert client.post("/api/projects/nope/export/window").status_code == 404
+    assert client.get("/api/projects/nope/export/viewer").status_code == 404
+    assert client.post("/api/projects/nope/export/save").status_code == 404
+    assert fake_webview.created == []
+
+
+@pytest.mark.parametrize("kind,title", [("export", "Export Preview"), ("report", "Scan Project")])
+def test_viewer_page(client, project, kind, title):
+    r = client.get(f"/api/projects/{project}/{kind}/viewer")
+    assert r.status_code == 200
+    assert f"<title>{title}</title>" in r.text
+    assert '<iframe id="content" src="html"' in r.text
+    assert 'id="save"' in r.text and 'id="print"' in r.text
+
+
+@pytest.mark.parametrize("kind,suffix", [("export", ".html"), ("report", "-report.html")])
+@pytest.mark.parametrize("as_list", [False, True])
+def test_save_writes_rendered_html(client, project, fake_webview, tmp_path, kind, suffix, as_list):
+    target = tmp_path / "out" / f"saved{suffix}"
+    target.parent.mkdir(exist_ok=True)
+    win = FakeWindow(dialog_result=[str(target)] if as_list else str(target))
+    fake_webview.windows.append(win)
+    r = client.post(f"/api/projects/{project}/{kind}/save")
+    assert r.status_code == 200
+    assert r.json() == {"status": "saved", "path": str(target)}
+    assert win.dialog_calls == [("save", f"{project}{suffix}")]
+    expected = client.get(f"/api/projects/{project}/{kind}/html").text
+    assert target.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize("result", [None, "", []])
+def test_save_cancelled_writes_nothing(client, project, fake_webview, tmp_path, result):
+    fake_webview.windows.append(FakeWindow(dialog_result=result))
+    r = client.post(f"/api/projects/{project}/export/save")
+    assert r.json() == {"status": "cancelled"}
+    assert not (tmp_path / "out").exists()
+
+
+def test_save_test_path_skips_dialog(client, project, fake_webview, tmp_path, monkeypatch):
+    target = tmp_path / "override.html"
+    monkeypatch.setenv("PITH_TEST_SAVE_PATH", str(target))
+    win = FakeWindow(dialog_result=str(tmp_path / "dialog.html"))
+    fake_webview.windows.append(win)
+    r = client.post(f"/api/projects/{project}/export/save")
+    assert r.json() == {"status": "saved", "path": str(target)}
+    assert win.dialog_calls == []
+    assert target.read_text(encoding="utf-8") == client.get(f"/api/projects/{project}/export/html").text
+
+
+def test_save_uses_active_window(client, project, fake_webview, tmp_path):
+    target = tmp_path / "active.html"
+    main, viewer = FakeWindow(), FakeWindow(dialog_result=str(target))
+    fake_webview.windows.extend([viewer, main])
+    fake_webview.active_window = lambda: viewer
+    assert client.post(f"/api/projects/{project}/export/save").json()["status"] == "saved"
+    assert main.dialog_calls == [] and len(viewer.dialog_calls) == 1
+
+
+def test_save_falls_back_to_last_window(client, project, fake_webview, tmp_path):
+    target = tmp_path / "last.html"
+    first, last = FakeWindow(), FakeWindow(dialog_result=str(target))
+    fake_webview.windows.extend([first, last])
+    fake_webview.active_window = lambda: None
+    assert client.post(f"/api/projects/{project}/export/save").json()["status"] == "saved"
+    assert first.dialog_calls == [] and len(last.dialog_calls) == 1
+
+
+class LaunchRecorder:
+    def __init__(self):
+        self.threads = []
+        self.timers = []
+        self.popen = []
+        self.killed = []
+
+
+@pytest.fixture
+def launch(monkeypatch, fake_webview):
+    rec = LaunchRecorder()
+
+    class FakeThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+            rec.threads.append(self)
+
+        def start(self):
+            pass
+
+        def join(self):
+            pass
+
+    class FakeTimer:
+        def __init__(self, delay, fn, args):
+            rec.timers.append((delay, fn, args))
+
+        def start(self):
+            pass
+
+    fake_webview.started = False
+
+    def start():
+        fake_webview.started = True
+
+    fake_webview.start = start
+    monkeypatch.setattr(launcher, "threading", types.SimpleNamespace(Thread=FakeThread, Timer=FakeTimer))
+    monkeypatch.setattr(launcher, "_kill_existing", rec.killed.append)
+    monkeypatch.setattr(launcher, "_setup_signals", lambda: None)
+    monkeypatch.setattr(launcher.subprocess, "Popen", lambda cmd: rec.popen.append(cmd))
+
+    def run(platform, *argv, wsl=False):
+        monkeypatch.setattr(launcher.sys, "platform", platform)
+        monkeypatch.setattr(launcher.sys, "argv", ["pith", *argv])
+        monkeypatch.setattr(launcher, "_is_wsl", lambda: wsl)
+        launcher.main()
+        return rec
+
+    return run
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin"])
+def test_launcher_opens_desktop_window(launch, fake_webview, platform):
+    rec = launch(platform, "--port", "5123")
+    assert rec.killed == [5123]
+    assert fake_webview.created == [("PiTH", "http://127.0.0.1:5123", {"width": 1400, "height": 900})]
+    assert fake_webview.started
+    assert len(rec.threads) == 1
+    assert rec.timers == [] and rec.popen == []
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin"])
+def test_launcher_server_flag_opens_browser(launch, fake_webview, platform):
+    rec = launch(platform, "--server", "--port", "5124")
+    assert fake_webview.created == [] and not fake_webview.started
+    [(delay, fn, args)] = rec.timers
+    assert fn is launcher.webbrowser.open and args == ["http://127.0.0.1:5124"]
+    assert rec.popen == []
+
+
+def test_launcher_linux_uses_browser_mode(launch, fake_webview, capsys):
+    rec = launch("linux")
+    assert fake_webview.created == []
+    assert rec.timers == [] and rec.popen == []
+    out = capsys.readouterr().out
+    assert "Open your browser to http://127.0.0.1:5000" in out
+
+
+NETSTAT = """
+Active Connections
+
+  Proto  Local Address          Foreign Address        State           PID
+  TCP    0.0.0.0:5000           0.0.0.0:0              LISTENING       111
+  TCP    0.0.0.0:50001          0.0.0.0:0              LISTENING       222
+  TCP    127.0.0.1:15000        0.0.0.0:0              LISTENING       333
+  TCP    127.0.0.1:6000         127.0.0.1:5000         ESTABLISHED     444
+  TCP    127.0.0.1:5000         127.0.0.1:6000         ESTABLISHED     111
+  TCP    [::]:5000              [::]:0                 LISTENING       555
+  TCP    [::]:500               [::]:0                 LISTENING       666
+  UDP    0.0.0.0:5000           *:*                                    777
+"""
+
+
+def test_listening_pids_match_the_exact_local_port():
+    assert launcher._listening_pids(NETSTAT, 5000) == {111, 555}
+    assert launcher._listening_pids(NETSTAT, 500) == {666}
+    assert launcher._listening_pids(NETSTAT, 50001) == {222}
+    assert launcher._listening_pids(NETSTAT, 6000) == set()
+    assert launcher._listening_pids("", 5000) == set()
+
+
+def test_kill_existing_kills_only_the_port_owner(monkeypatch):
+    calls = []
+    outputs = iter([NETSTAT, ""])
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[0] == "netstat":
+            return types.SimpleNamespace(stdout=next(outputs))
+        return types.SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(launcher.sys, "platform", "win32")
+    monkeypatch.setattr(launcher.subprocess, "run", fake_run)
+    monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
+    launcher._kill_existing(5000)
+    killed = {c[-1] for c in calls if c[0] == "taskkill"}
+    assert killed == {"111", "555"}
+
+
+def test_launcher_wsl_opens_windows_browser(launch, fake_webview):
+    rec = launch("linux", wsl=True)
+    assert fake_webview.created == []
+    assert rec.popen == [["cmd.exe", "/c", "start", "http://127.0.0.1:5000"]]
+    assert rec.timers == []

@@ -156,6 +156,7 @@ async def api_rename_markdown(project: str, file_path: str, request: Request):
 
     old = Path(file_path)
     is_external = old.is_absolute()
+    safe_path(project, file_path)
 
     # Load collection BEFORE renaming so sync_collection still finds the file at its old path
     collection = load_collection(project)

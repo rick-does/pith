@@ -2,13 +2,14 @@
 
 a = Analysis(
     ['backend/launcher.py'],
-    pathex=[],
+    pathex=[SPECPATH],
     binaries=[],
     datas=[
         ('frontend/dist', 'frontend/dist'),
         ('_golden', 'backend/golden'),
     ],
     hiddenimports=[
+        'backend.main',
         'uvicorn.logging',
         'uvicorn.loops',
         'uvicorn.loops.auto',

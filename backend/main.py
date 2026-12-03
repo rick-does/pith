@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .utils import ensure_default_template
+from .utils import PathOutsideProject, ensure_default_template
 from .routes.config import router as config_router
 from .routes.projects import router as projects_router
 from .routes.collection import router as collection_router
@@ -31,6 +31,11 @@ app = FastAPI(title="PiTH", lifespan=lifespan)
 @app.exception_handler(ValueError)
 async def value_error_handler(request: Request, exc: ValueError):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(PathOutsideProject)
+async def path_outside_project_handler(request: Request, exc: PathOutsideProject):
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 
 app.include_router(config_router)

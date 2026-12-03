@@ -189,10 +189,23 @@ def to_stored_path(project: str, fp: Path, base: Path | None = None) -> str:
         return resolved.as_posix()
 
 
+class PathOutsideProject(ValueError):
+    pass
+
+
 def safe_path(project: str, rel_path: str) -> Path:
+    """Resolve a stored or API path. With FILES_OUTSIDE_MARKDOWNS_DIR off, raises PathOutsideProject
+    unless the path resolves inside the project's markdowns dir."""
     if Path(rel_path).is_absolute():
-        return Path(rel_path)
-    return (get_path_base(project) / rel_path).resolve()
+        fp = Path(rel_path)
+    else:
+        fp = (get_path_base(project) / rel_path).resolve()
+    if not files_outside_markdowns_dir():
+        md_dir = get_markdowns_dir(project).resolve()
+        resolved = fp.resolve()
+        if resolved != md_dir and md_dir not in resolved.parents:
+            raise PathOutsideProject(f"Path is outside the project folder: {rel_path}")
+    return fp
 
 
 
@@ -429,7 +442,12 @@ def flatten_paths(nodes: list[FileNode]) -> set[str]:
 def sync_collection(project: str, collection: CollectionStructure) -> CollectionStructure:
     def sync_nodes(nodes: list[FileNode]) -> list[FileNode]:
         for node in nodes:
-            fp = safe_path(project, node.path)
+            try:
+                fp = safe_path(project, node.path)
+            except PathOutsideProject:
+                node.missing = True
+                node.children = sync_nodes(node.children)
+                continue
             node.missing = not fp.exists()
             if not node.missing:
                 try:
@@ -643,7 +661,10 @@ def get_orphans(project: str, collection: CollectionStructure) -> list[dict]:
     stored = get_unlinked_nodes(project)
 
     def _resolve(path_str: str) -> Path | None:
-        fp = safe_path(project, path_str)
+        try:
+            fp = safe_path(project, path_str)
+        except PathOutsideProject:
+            return None
         return fp.resolve() if fp.exists() else None
 
     # Drop missing entries, deduplicating by resolved path

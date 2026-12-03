@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:e2e": "vite build && playwright test",
-    "test:e2e:only": "playwright test"
+    "test:e2e:only": "playwright test",
+    "test:unit": "node --test \"unit/*.test.ts\"",
+    "test:e2e:desktop": "vite build && playwright test -c playwright.desktop.config.ts"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.2",

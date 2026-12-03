@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -15,21 +16,30 @@ def _is_wsl() -> bool:
         return False
 
 
+def _listening_pids(netstat_output: str, port: int) -> set[int]:
+    """PIDs from `netstat -ano` lines whose local address is exactly this port and state is LISTENING."""
+    pids: set[int] = set()
+    for line in netstat_output.splitlines():
+        parts = line.split()
+        if len(parts) != 5 or parts[3] != "LISTENING":
+            continue
+        if parts[1].rsplit(":", 1)[-1] != str(port):
+            continue
+        try:
+            pids.add(int(parts[4]))
+        except ValueError:
+            pass
+    return pids
+
+
 def _kill_existing(port: int) -> None:
     try:
         if sys.platform == "win32":
-            pids: set[int] = set()
             result = subprocess.run(
                 ["netstat", "-ano"],
                 capture_output=True, text=True, timeout=5,
             )
-            for line in result.stdout.splitlines():
-                if f":{port}" in line and "LISTENING" in line:
-                    parts = line.split()
-                    try:
-                        pids.add(int(parts[-1]))
-                    except ValueError:
-                        pass
+            pids = _listening_pids(result.stdout, port)
             for pid in pids:
                 if pid > 0:
                     subprocess.run(["taskkill", "/F", "/PID", str(pid)],
@@ -43,8 +53,7 @@ def _kill_existing(port: int) -> None:
                         ["netstat", "-ano"],
                         capture_output=True, text=True, timeout=5,
                     )
-                    if not any(f":{port}" in ln and "LISTENING" in ln
-                               for ln in check.stdout.splitlines()):
+                    if not _listening_pids(check.stdout, port):
                         break
         else:
             result = subprocess.run(
@@ -72,6 +81,11 @@ def _setup_signals():
 
 
 def main():
+    # Windowed (console=False) PyInstaller builds have no stdout/stderr; uvicorn's logging and print() need them.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w")
     if sys.platform != "win32":
         _setup_signals()
     import argparse

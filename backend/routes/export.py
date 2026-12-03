@@ -20,6 +20,7 @@ from ..utils import (
     get_project_title,
     resolve_link_target,
     safe_path,
+    PathOutsideProject,
 )
 from ..report import generate_report_html
 
@@ -52,8 +53,11 @@ async def api_export_html(project: str):
 
     def collect(nodes: list, depth: int = 0):
         for node in sorted(nodes, key=lambda n: n.order):
-            fp = safe_path(project, node.path)
-            if fp.exists():
+            try:
+                fp = safe_path(project, node.path)
+            except PathOutsideProject:
+                fp = None
+            if fp is not None and fp.exists():
                 ordered.append((node, fp.resolve(), depth, f"section-{len(ordered)}"))
             if node.children:
                 collect(node.children, depth + 1)
@@ -300,12 +304,15 @@ async def api_viewer_save(project: str, kind: str):
     windows = _webview_windows()
     if not windows:
         raise HTTPException(409, "Desktop windows are not available")
+    import os
     import webview
     content = (await render(project)).body
-    win = webview.active_window() or windows[-1]
-    result = await run_in_threadpool(
-        win.create_file_dialog, webview.FileDialog.SAVE, save_filename=f"{project}{suffix}"
-    )
+    result = os.environ.get("PITH_TEST_SAVE_PATH")
+    if not result:
+        win = webview.active_window() or windows[-1]
+        result = await run_in_threadpool(
+            win.create_file_dialog, webview.FileDialog.SAVE, save_filename=f"{project}{suffix}"
+        )
     if not result:
         return {"status": "cancelled"}
     target = Path(result if isinstance(result, str) else result[0])

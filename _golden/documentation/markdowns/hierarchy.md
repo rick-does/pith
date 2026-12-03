@@ -54,6 +54,8 @@ The app detects file changes automatically within a few seconds.
 
 If a file in the hierarchy is deleted or moved outside PiTH, its chip stays in place, shown in red with a line through it, along with any files nested under it. Put the file back and the chip returns to normal. To remove the entry, use **Delete**.
 
+An entry whose path points outside the project's markdowns folder, for example after editing `tree.yaml` by hand, is shown as missing in the same way. PiTH doesn't open the file, and HTML/PDF export and Scan Project leave it out.
+
 ## Flatten and restore
 
 To move all files out of the hierarchy and into the [Unlinked pane](unlinked-files.md), click **⋮** on the project chip and choose **Flatten hierarchy**. This saves a backup of the current tree so you can undo it.

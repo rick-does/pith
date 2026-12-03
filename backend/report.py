@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .utils import get_all_md_files, get_markdowns_dir, get_project_title, safe_path
+from .utils import PathOutsideProject, get_all_md_files, get_markdowns_dir, get_project_title, safe_path
 from .stats import compute_stats
 from .issues import compute_issues
 from .structure import compute_structure
@@ -15,7 +15,10 @@ def generate_report_html(project: str) -> str:
 
     md_dir = get_markdowns_dir(project).resolve()
     for stored in files:
-        fp = safe_path(project, stored)
+        try:
+            fp = safe_path(project, stored)
+        except PathOutsideProject:
+            continue
         if not fp.exists():
             continue
         try:
