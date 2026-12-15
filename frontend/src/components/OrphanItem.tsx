@@ -109,7 +109,7 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
               }, 250);
             }
           }}
-          onContextMenu={tight ? (e) => { e.preventDefault(); onAddToSelection(path); setMenuOpen(true); } : undefined}
+          onContextMenu={(e) => { e.preventDefault(); onAddToSelection(path); setMenuOpen(true); }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => { setHovered(false); setPreviewContent(null); setPreviewFixed(null); }}
         >
@@ -118,7 +118,7 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
               {label}
             </span>
           </div>
-          {showIndicators && active && !(tight && indicatorLevel === "green" && !forceShowIndicators) && (
+          {showIndicators && active && (
             <span
               ref={indicatorButtonRef}
               onClick={(e) => { e.stopPropagation(); if (indicatorButtonRef.current) { const r = indicatorButtonRef.current.getBoundingClientRect(); setIndicatorPos({ bottom: window.innerHeight - r.top + 8, centerX: r.left + r.width / 2 }); setIndicatorOpen(o => !o); } }}
@@ -152,7 +152,7 @@ export function OrphanItem({ path, title, titleMode, isMultiSelected, onMultiSel
               )}
             </span>
           )}
-          {!tight && active && (
+          {active && (
             <span
               ref={menuTriggerRef}
               onClick={(e) => { e.stopPropagation(); onAddToSelection(path); setMenuOpen(o => !o); }}

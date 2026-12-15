@@ -271,3 +271,25 @@ def test_links_rewritten_after_rename(client, home):
     result = client.post("/api/projects/w1/links/rewrite", json={"old_path": "../sub/b.md", "new_path": new_path}).json()
     assert result["count"] == 1
     assert a.read_text(encoding="utf-8") == "# A\n\nSee [b](sub/c.md#part) and [again](sub/c.md).\n"
+
+
+def test_use_as_template_without_json_body(client, home):
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n\nBody.\n")
+    client.post("/api/projects/t1", json={"markdowns_dir": str(docs)})
+    r = client.post(f"/api/projects/t1/template/from-file/{_q('../a.md')}", content=b"not json",
+                    headers={"Content-Type": "text/plain"})
+    assert r.status_code == 200
+    assert r.json()["content"] == "# A\n\nBody.\n"
+
+
+def test_external_file_already_in_tree_by_relative_path_is_refused(client, home):
+    config.FILES_OUTSIDE_MARKDOWNS_DIR = True
+    docs = home / "docs"
+    _write(docs / "a.md", "# A\n")
+    ext = _write(home / "elsewhere" / "ext.md", "# Ext\n")
+    client.post("/api/projects/x1", json={"markdowns_dir": str(docs)})
+    tree = {"root": [{"path": "../../elsewhere/ext.md", "title": "Ext", "order": 0, "children": []}]}
+    assert client.put("/api/projects/x1/collection", json={"collection": tree}).status_code == 200
+    r = client.post("/api/projects/x1/external-files", json={"paths": [str(ext)]})
+    assert r.status_code == 409

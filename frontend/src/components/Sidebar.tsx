@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, KeyboardEvent } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo, KeyboardEvent } from "react";
 import {
   DndContext,
   closestCenter,
@@ -29,7 +29,6 @@ import {
   reorder,
   findSiblingList,
   findParent,
-  swapSiblings,
   basename,
   isAbsolute,
 } from "../treeHelpers";
@@ -58,6 +57,25 @@ function deepestPointerCollision(args: Parameters<typeof closestCenter>[0]) {
   }).slice(0, 1);
 }
 
+function takeRun(root: FileNode[], run: string[]): [FileNode[], FileNode[]] {
+  const taken: FileNode[] = [];
+  for (const p of run) {
+    const [rest, node] = removeNode(root, p);
+    root = rest;
+    if (node) taken.push(node);
+  }
+  return [root, taken];
+}
+
+const insertAllBefore = (root: FileNode[], target: string, nodes: FileNode[]) =>
+  nodes.reduce((acc, n) => insertBefore(acc, target, n), root);
+const insertAllAfter = (root: FileNode[], target: string, nodes: FileNode[]) =>
+  [...nodes].reverse().reduce((acc, n) => insertAfter(acc, target, n), root);
+const insertAllAsFirstChildren = (root: FileNode[], parent: string, nodes: FileNode[]) =>
+  [...nodes].reverse().reduce((acc, n) => insertAsChild(acc, parent, n), root);
+const insertAllAsLastChildren = (root: FileNode[], parent: string, nodes: FileNode[]) =>
+  nodes.reduce((acc, n) => insertAsLastChild(acc, parent, n), root);
+
 function TopSentinel({ gap }: { gap: number }) {
   const { setNodeRef } = useSortable({ id: TOP_SENTINEL });
   return (
@@ -84,7 +102,7 @@ interface SidebarProps {
   onSelect: (path: string | null) => void;
   onOpen: (path: string) => void;
   onCollectionChange: (c: CollectionStructure) => void;
-  onMoveToUnlinked: (node: FileInfo, newCollection: CollectionStructure) => void;
+  onMoveToUnlinked: (nodes: FileInfo[], newCollection: CollectionStructure) => void;
   onRemoveFromUnlinked: (paths: string[], newCollection: CollectionStructure) => void;
   orphans: FileInfo[];
   onRefresh: () => Promise<void>;
@@ -114,12 +132,25 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
   const orphanSectionRef = useRef<HTMLDivElement>(null);
   const orphanChipRefs = useRef<Map<string, HTMLElement>>(new Map());
   const cursorOverZoneRef = useRef(false);
+  const [range, setRange] = useState<{ anchor: string; end: string } | null>(null);
+
+  const selectedRun = useMemo((): string[] => {
+    if (!selectedPath) return [];
+    const found = findSiblingList(collection.root, selectedPath);
+    if (!found) return [];
+    if (!range || range.anchor !== selectedPath) return [selectedPath];
+    const j = found.list.findIndex(n => n.path === range.end);
+    if (j === -1) return [selectedPath];
+    return found.list.slice(Math.min(found.idx, j), Math.max(found.idx, j) + 1).map(n => n.path);
+  }, [selectedPath, range, collection]);
+  const selectedSet = useMemo(() => new Set(selectedRun), [selectedRun]);
 
   useEffect(() => {
     if (selectedOrphans.size === 0 || selectedPath) return;
     const handler = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "ArrowLeft") return;
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      const target = e.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
       e.preventDefault();
       if (e.key === "ArrowLeft") {
         addOrphansToCollection([...selectedOrphans]);
@@ -144,11 +175,15 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
     return () => document.removeEventListener("keydown", handler);
   }, [selectedOrphans, selectedPath, orphans]);
 
+  const knownPathsRef = useRef<Set<string>>(new Set(flatIds(collection.root)));
+
   useEffect(() => {
+    const currentPaths = new Set(flatIds(collection.root));
+    const known = knownPathsRef.current;
+    knownPathsRef.current = currentPaths;
     setExpanded(prev => {
-      const currentPaths = new Set(flatIds(collection.root));
       const next = new Set(prev);
-      currentPaths.forEach(p => { if (!next.has(p)) next.add(p); });
+      currentPaths.forEach(p => { if (!known.has(p)) next.add(p); });
       next.forEach(p => { if (!currentPaths.has(p)) next.delete(p); });
       return next;
     });
@@ -170,6 +205,11 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
       const added = paths.filter(p => !prev.includes(p));
       return [...kept, ...added];
     });
+    setSelectedOrphans(prev => {
+      const paths = new Set(orphans.map(o => o.path));
+      const kept = [...prev].filter(p => paths.has(p));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
   }, [orphans]);
 
   const getSortedOrphanPaths = useCallback((): string[] => {
@@ -180,6 +220,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
 
   const handleOrphanSelect = (path: string, ctrl: boolean, shift: boolean) => {
     onSelect(null);
+    setRange(null);
     if (shift && lastSelectedOrphanRef.current) {
       const sorted = getSortedOrphanPaths();
       const lastIdx = sorted.indexOf(lastSelectedOrphanRef.current);
@@ -206,8 +247,19 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
 
   const handleHierarchySelect = useCallback((path: string | null) => {
     if (path !== null) setSelectedOrphans(new Set());
+    setRange(null);
     onSelect(path);
   }, [onSelect]);
+
+  const handleRangeSelect = useCallback((path: string) => {
+    const found = selectedPath ? findSiblingList(collection.root, selectedPath) : null;
+    if (!selectedPath || path === selectedPath || !found?.list.some(n => n.path === path)) {
+      handleHierarchySelect(path);
+      return;
+    }
+    setSelectedOrphans(new Set());
+    setRange({ anchor: selectedPath, end: path });
+  }, [selectedPath, collection, handleHierarchySelect]);
 
   const orphanPathsToNodes = (paths: string[]): FileNode[] =>
     paths.map(p => { const info = orphans.find(o => o.path === p)!; return { path: p, title: info.title, order: 0, children: [] }; });
@@ -263,70 +315,56 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
-    if (!selectedPath) return;
+    if (selectedRun.length === 0) return;
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
     e.preventDefault();
     const root = collection.root;
+    const found = findSiblingList(root, selectedRun[0]);
+    if (!found) return;
+    const first = found.idx;
+    const last = first + selectedRun.length - 1;
+    const parent = findParent(root, selectedRun[0]);
+    const [without, nodes] = takeRun(root, selectedRun);
+    const commit = (r: FileNode[]) => { onCollectionChange({ root: reorder(r) }); refocusTree(); };
+    const expand = (p: string) => setExpanded(prev => { const s = new Set(prev); s.add(p); return s; });
     if (e.key === "ArrowRight") {
-      const found = findSiblingList(root, selectedPath);
-      if (!found || found.idx === 0) return;
-      const [withoutNode, node] = removeNode(root, selectedPath);
-      if (!node) return;
-      const prevSibling = found.list[found.idx - 1];
-      onCollectionChange({ root: reorder(insertAsLastChild(withoutNode, prevSibling.path, node)) });
-      setExpanded(prev => { const s = new Set(prev); s.add(prevSibling.path); return s; });
-      refocusTree();
+      if (first === 0) return;
+      const prevSibling = found.list[first - 1];
+      commit(insertAllAsLastChildren(without, prevSibling.path, nodes));
+      expand(prevSibling.path);
       return;
     }
     if (e.key === "ArrowLeft") {
-      const parent = findParent(root, selectedPath);
       if (!parent) return;
-      const [withoutNode, node] = removeNode(root, selectedPath);
-      if (!node) return;
-      onCollectionChange({ root: reorder(insertAfter(withoutNode, parent.path, node)) });
-      refocusTree();
+      commit(insertAllAfter(without, parent.path, nodes));
       return;
     }
     if (e.key === "ArrowUp") {
-      const nr = swapSiblings(root, selectedPath, "up");
-      if (nr !== root) { onCollectionChange({ root: reorder(nr) }); refocusTree(); return; }
-      const parent = findParent(root, selectedPath);
+      if (first > 0) { commit(insertAllBefore(without, found.list[first - 1].path, nodes)); return; }
       if (!parent) return;
       const parentSiblings = findSiblingList(root, parent.path);
       if (parentSiblings && parentSiblings.idx > 0) {
         const prevUncle = parentSiblings.list[parentSiblings.idx - 1];
-        const [withoutNode, node] = removeNode(root, selectedPath);
-        if (!node) return;
-        onCollectionChange({ root: reorder(insertAsLastChild(withoutNode, prevUncle.path, node)) });
-        setExpanded(prev => { const s = new Set(prev); s.add(prevUncle.path); return s; });
+        commit(insertAllAsLastChildren(without, prevUncle.path, nodes));
+        expand(prevUncle.path);
       } else {
-        const [withoutNode, node] = removeNode(root, selectedPath);
-        if (!node) return;
-        onCollectionChange({ root: reorder(insertBefore(withoutNode, parent.path, node)) });
+        commit(insertAllBefore(without, parent.path, nodes));
       }
-      refocusTree();
       return;
     }
     if (e.key === "ArrowDown") {
-      const nr = swapSiblings(root, selectedPath, "down");
-      if (nr !== root) { onCollectionChange({ root: reorder(nr) }); refocusTree(); return; }
-      const parent = findParent(root, selectedPath);
+      if (last < found.list.length - 1) { commit(insertAllAfter(without, found.list[last + 1].path, nodes)); return; }
       if (!parent) return;
       const parentSiblings = findSiblingList(root, parent.path);
       if (parentSiblings && parentSiblings.idx < parentSiblings.list.length - 1) {
         const nextUncle = parentSiblings.list[parentSiblings.idx + 1];
-        const [withoutNode, node] = removeNode(root, selectedPath);
-        if (!node) return;
-        onCollectionChange({ root: reorder(insertAsChild(withoutNode, nextUncle.path, node)) });
-        setExpanded(prev => { const s = new Set(prev); s.add(nextUncle.path); return s; });
+        commit(insertAllAsFirstChildren(without, nextUncle.path, nodes));
+        expand(nextUncle.path);
       } else {
-        const [withoutNode, node] = removeNode(root, selectedPath);
-        if (!node) return;
-        onCollectionChange({ root: reorder(insertAfter(withoutNode, parent.path, node)) });
+        commit(insertAllAfter(without, parent.path, nodes));
       }
-      refocusTree();
     }
-  }, [selectedPath, collection, expanded, onCollectionChange, setExpanded]);
+  }, [selectedRun, collection, onCollectionChange, setExpanded]);
 
   const fireArrow = useCallback((dir: string) => {
     handleKeyDown({ key: `Arrow${dir.charAt(0).toUpperCase() + dir.slice(1)}`, preventDefault: () => {}, target: { tagName: "DIV" } } as any);
@@ -388,11 +426,13 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
     cursorOverZoneRef.current = false;
     const dragged = active.id as string;
     const isFromHierarchy = !orphans.some(o => o.path === dragged);
+    const run = selectedRun.length > 1 && selectedRun.includes(dragged) ? selectedRun : [dragged];
     if (isFromHierarchy && (droppedOnZone || (over && orphans.some(o => o.path === over.id as string)))) {
-      const [newRoot, removedNode] = removeNode(collection.root, dragged);
-      onSelect(null);
+      const [newRoot, removedNodes] = takeRun(collection.root, run);
+      handleHierarchySelect(null);
+      const flatten = (n: FileNode): FileInfo[] => [{ path: n.path, title: n.title }, ...(n.children ?? []).flatMap(flatten)];
       onMoveToUnlinked(
-        { path: dragged, title: removedNode?.title ?? dragged.split("/").pop() ?? dragged },
+        removedNodes.length ? removedNodes.flatMap(flatten) : [{ path: dragged, title: dragged.split("/").pop() ?? dragged }],
         { root: reorder(newRoot) }
       );
       return;
@@ -424,13 +464,33 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
       if (target === TOP_SENTINEL) {
         root = [...newNodes, ...root];
       } else if (effectiveDx > 30) {
-        for (const n of newNodes) root = insertAsChild(root, target, n);
+        for (const n of [...newNodes].reverse()) root = insertAsChild(root, target, n);
         setExpanded(prev => { const s = new Set(prev); s.add(target); return s; });
       } else {
         for (const n of [...newNodes].reverse()) root = insertAfter(root, target, n);
       }
       setSelectedOrphans(new Set());
       onRemoveFromUnlinked(pathsToMove, { root: reorder(root) });
+      refocusTree();
+      return;
+    }
+
+    if (!wasOrphan && run.length > 1) {
+      const [without, nodes] = takeRun(collection.root, run);
+      if (target !== TOP_SENTINEL && flatIds(nodes).includes(target)) return;
+      let root: FileNode[];
+      if (target === TOP_SENTINEL) {
+        root = [...nodes, ...without];
+      } else if (effectiveDx > 30) {
+        root = insertAllAsFirstChildren(without, target, nodes);
+        setExpanded(prev => { const s = new Set(prev); s.add(target); return s; });
+      } else {
+        const flatList = flatIds(collection.root);
+        root = flatList.indexOf(run[0]) > flatList.indexOf(target)
+          ? insertAllBefore(without, target, nodes)
+          : insertAllAfter(without, target, nodes);
+      }
+      onCollectionChange({ root: reorder(root) });
       refocusTree();
       return;
     }
@@ -513,9 +573,10 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                   isLast={idx === collection.root.length - 1}
                   ancestors={[]}
                   showTopIndicator={idx === 0 && activeId !== null && overId === TOP_SENTINEL}
-                  selectedPath={selectedPath}
+                  selectedPaths={selectedSet}
                   titleMode={chip.titleMode}
                   onSelect={handleHierarchySelect}
+                  onRangeSelect={handleRangeSelect}
                   onOpen={onOpen}
                   onDelete={handleDelete}
                   onRename={treeOps.onRename}
@@ -575,7 +636,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
               const tm = indicators.templateIssueMap?.[path] ?? false;
               return bc > 0 ? "red" : (fm || tm) ? "yellow" : "green";
             };
-            const showIcon = (path: string) => chip.showIndicators && !(tight && indicatorLevel(path) === "green");
+            const showIcon = (path: string) => chip.showIndicators;
             const indicatorIcon = (path: string) => {
               const level = indicatorLevel(path);
               return level === "green"
@@ -587,7 +648,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
               const label = chip.titleMode ? node.title : basename(node.path);
               const hasChildren = (node.children ?? []).length > 0;
               const isExpanded = expanded.has(node.path);
-              const pad = chip.showIndicators ? "45px" : tight ? "12px" : "31px";
+              const pad = chip.showIndicators ? "45px" : "31px";
               return (
                 <React.Fragment key={node.path}>
                   <div style={{ display: "flex", alignItems: "stretch", margin: `${tight ? TIGHT_GAP : ROW_GAP}px 0`, marginLeft: `${indent * (tight ? TIGHT_INDENT : COL_W)}px` }}>
@@ -603,7 +664,7 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                           <span style={{ fontSize, fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(node.path) ? "italic" : "normal" }}>{label}</span>
                           {showIcon(node.path) && <span style={{ position: "absolute", right: "31px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(node.path)}</span>}
                         </div>
-                        {!tight && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>}
+                        <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>
                       </div>
                     </div>
                   </div>
@@ -622,11 +683,11 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
                     return (
                       <div key={p} style={{ margin: tight ? `${TIGHT_ORPHAN_GAP}px 0` : i === 0 ? "8px 0" : "4px 0" }}>
                         <div style={{ position: "relative", display: "inline-flex", alignItems: "stretch", width: "2.5in", overflow: "visible", background: "#fff3e0", boxShadow: "inset 5px 0 0 0 #ff8c00", border: tight ? "1.5px solid #ff8c00" : undefined, borderRadius: "4px", userSelect: "none" }}>
-                          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `${vPad}px ${chip.showIndicators ? "50px" : tight ? "12px" : "36px"} ${vPad}px 12px`, position: "relative" }}>
+                          <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, padding: `${vPad}px ${chip.showIndicators ? "50px" : "36px"} ${vPad}px 12px`, position: "relative" }}>
                             <span style={{ fontSize, fontWeight: 500, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontStyle: isAbsolute(p) ? "italic" : "normal" }}>{label}</span>
                             {showIcon(p) && <span style={{ position: "absolute", right: "36px", top: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "14px" }}>{indicatorIcon(p)}</span>}
                           </div>
-                          {!tight && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "36px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>}
+                          <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "36px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}>&#8942;</span>
                         </div>
                       </div>
                     );
@@ -635,11 +696,12 @@ export default function Sidebar({ collection, selectedPath, onSelect, onOpen, on
               );
             }
 
-            const [, activeNode] = removeNode(collection.root, activeId);
-            if (!activeNode) return null;
+            const dragRun = selectedRun.length > 1 && selectedRun.includes(activeId) ? selectedRun : [activeId];
+            const [, activeNodes] = takeRun(collection.root, dragRun);
+            if (activeNodes.length === 0) return null;
             return (
               <div style={{ marginLeft: activeDepth > 0 ? `${activeDepth * (tight ? TIGHT_INDENT : COL_W)}px` : 0 }}>
-                {renderHierarchyChip(activeNode, true, 0)}
+                {activeNodes.map(n => renderHierarchyChip(n, true, 0))}
               </div>
             );
           })() : null}

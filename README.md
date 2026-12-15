@@ -14,8 +14,8 @@ A lightweight, local workspace for managing folders of `.md` files.
 
 ### Organize
 
-- **Visual hierarchy** — drag and drop files to reorder and nest them; keyboard shortcuts for fine-grained control; optional tight chip layout per project for large doc sets
-- **Unlinked file management** — files not in the hierarchy surface automatically; rubber-band, shift-click, and ctrl-click multi-select; multi-drag to hierarchy
+- **Visual hierarchy** — drag and drop files to reorder and nest them; shift-click to select a run of sibling files and move them together; keyboard shortcuts for fine-grained control; optional tight chip layout per project for large doc sets
+- **Unlinked file management** — files not in the hierarchy surface automatically; rubber-band, shift-click, and ctrl-click multi-select; multi-drag to hierarchy; drag files from the hierarchy back to Unlinked
 - **Flatten / restore** — flatten the tree to start fresh; restore the saved hierarchy if you change your mind
 - **Safe file operations** — delete asks first and archives the file, with an Archived files view to restore it; renames never overwrite another file and offer to update links that point to the old name
 - **Multiple projects** — switch between folders without losing your place; quick access to the last 5 opened, full searchable list via Open Project; change a project's title or folder location at any time via Edit Project Paths

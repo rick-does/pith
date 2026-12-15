@@ -120,12 +120,21 @@ test("status indicators can be hidden", async ({ page, request }) => {
   await expect(treeChip(page, "Alpha").getByText("⚠")).toHaveCount(0);
 });
 
-test("tight chips replace the three-dot button with a right-click menu", async ({ page, request }) => {
+test("the three-dot button and right-click open the chip menu in normal and tight chips", async ({ page, request }) => {
   const project = await seedProject(request, { files: { "a.md": "# Alpha\n" }, tree: ["a.md"] });
   await openApp(page, project);
   await expect(treeChip(page, "Alpha").getByText("⋮")).toBeVisible();
+  await treeChip(page, "Alpha").click({ button: "right" });
+  await expect(page.getByText("View/Edit", { exact: true })).toBeVisible();
+  await treeChip(page, "Alpha").getByText("⋮").click();
+  await expect(page.getByText("View/Edit", { exact: true })).toHaveCount(0);
   await menuPath(page, "Settings", "Use tight chips for this project");
-  await expect(treeChip(page, "Alpha").getByText("⋮")).toHaveCount(0);
+  const dots = treeChip(page, "Alpha").getByText("⋮");
+  await expect(dots).toBeVisible();
+  await dots.click();
+  await expect(page.getByText("View/Edit", { exact: true })).toBeVisible();
+  await dots.click();
+  await expect(page.getByText("View/Edit", { exact: true })).toHaveCount(0);
   await treeChip(page, "Alpha").click({ button: "right" });
   await expect(page.getByText("View/Edit", { exact: true })).toBeVisible();
 });

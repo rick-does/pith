@@ -564,10 +564,10 @@ export default function App() {
     } catch {}
   }, [currentProject]);
 
-  const handleMoveToUnlinked = useCallback(async (node: FileInfo, newCollection: CollectionStructure) => {
+  const handleMoveToUnlinked = useCallback(async (nodes: FileInfo[], newCollection: CollectionStructure) => {
     if (!currentProject) return;
     setCollection(newCollection);
-    const newOrphans = [...orphans, node];
+    const newOrphans = [...orphans, ...nodes];
     setOrphans(newOrphans);
     try {
       await saveCollection(currentProject, newCollection);

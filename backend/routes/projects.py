@@ -94,7 +94,7 @@ async def api_import_files(request: Request):
 
 @router.post("/api/projects/{name}/external-files")
 async def api_add_external_files(name: str, request: Request):
-    from ..utils import add_unlinked_files, get_markdowns_dir, get_unlinked_files, load_collection, flatten_paths
+    from ..utils import add_unlinked_files, get_markdowns_dir, get_path_base, get_unlinked_files, load_collection, flatten_paths
     if not files_outside_markdowns_dir():
         raise HTTPException(404, "Not available")
     if not project_exists(name):
@@ -105,8 +105,9 @@ async def api_add_external_files(name: str, request: Request):
         raise HTTPException(400, "paths required")
 
     md_dir = get_markdowns_dir(name).resolve()
-    existing = {Path(p).resolve() for p in get_unlinked_files(name)}
-    existing.update(Path(p).resolve() for p in flatten_paths(load_collection(name).root))
+    base = get_path_base(name)
+    stored = get_unlinked_files(name) + list(flatten_paths(load_collection(name).root))
+    existing = {(base / p).resolve() for p in stored}
 
     conflicts = []
     for p in paths:

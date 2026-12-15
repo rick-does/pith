@@ -94,6 +94,7 @@ async def api_batch_apply_template(project: str, request: Request):
 async def api_template_from_file(project: str, file_path: str, request: Request):
     if not project_exists(project):
         raise HTTPException(404, "Project not found")
+    data = None
     try:
         data = await request.json()
         content = data.get("content") if isinstance(data, dict) else None

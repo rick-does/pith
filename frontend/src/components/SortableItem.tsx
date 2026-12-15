@@ -68,9 +68,10 @@ export interface ItemProps {
   depth: number;
   isLast: boolean;
   ancestors: boolean[];
-  selectedPath: string | null;
+  selectedPaths: Set<string>;
   titleMode: boolean;
   onSelect: (path: string | null) => void;
+  onRangeSelect: (path: string) => void;
   onOpen: (path: string) => void;
   onDelete: (path: string) => void;
   onRename: (path: string, newName: string) => void;
@@ -93,7 +94,7 @@ export interface ItemProps {
   tight?: boolean;
 }
 
-export function SortableItem({ node, depth, isLast, ancestors, selectedPath, titleMode, onSelect, onOpen, onDelete, onRename, onCreateChild, onCopyToChild, expanded, toggleExpand, overId, activeId, activeLabel, dragDeltaX, showTopIndicator, currentProject, markdownsDir, yamlDir, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, tight }: ItemProps) {
+export function SortableItem({ node, depth, isLast, ancestors, selectedPaths, titleMode, onSelect, onRangeSelect, onOpen, onDelete, onRename, onCreateChild, onCopyToChild, expanded, toggleExpand, overId, activeId, activeLabel, dragDeltaX, showTopIndicator, currentProject, markdownsDir, yamlDir, brokenLinkMap, frontmatterIssueMap, templateIssueMap, showIndicators, tight }: ItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: node.path });
   const [renaming, setRenaming] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -128,13 +129,15 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
     return () => document.removeEventListener("mousedown", handler);
   }, [menuPos]);
 
+  const isSelected = selectedPaths.has(node.path);
+  const isMultiSelected = isSelected && selectedPaths.size > 1;
+
   useEffect(() => {
-    if (isDragging) onSelect(node.path);
+    if (isDragging && !isSelected) onSelect(node.path);
   }, [isDragging]);
 
   const isExpanded = expanded.has(node.path);
   const hasChildren = (node.children ?? []).length > 0;
-  const isSelected = selectedPath === node.path;
   const isOver = activeId !== null && overId === node.path && activeId !== node.path;
   const label = titleMode ? node.title : basename(node.path);
   const fullP = fullPath(node.path, yamlDir);
@@ -193,15 +196,16 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
               outline: dropAction === "nest" ? "2px solid #4caf5066" : "none",
               outlineOffset: "1px",
             }}
-            onContextMenu={tight ? (e) => { e.preventDefault(); onSelect(node.path); setMenuPos({ top: e.clientY, left: e.clientX }); } : undefined}
+            onContextMenu={(e) => { e.preventDefault(); onSelect(node.path); setMenuPos({ top: e.clientY, left: e.clientX }); }}
             onClick={(e) => {
               if (e.altKey) { const r = e.currentTarget.getBoundingClientRect(); setPreviewPos({ top: r.top, left: r.right + 12 }); fetchMarkdown(currentProject, node.path).then(setPreviewContent).catch(() => {}); return; }
+              if (e.shiftKey) { onRangeSelect(node.path); return; }
               if (clickTimerRef.current) {
                 clearTimeout(clickTimerRef.current);
                 clickTimerRef.current = null;
                 onSelect(node.path);
                 onOpen(node.path);
-              } else if (!isSelected) {
+              } else if (!isSelected || isMultiSelected) {
                 onSelect(node.path);
                 clickTimerRef.current = setTimeout(() => { clickTimerRef.current = null; }, 250);
               } else {
@@ -214,7 +218,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => { setHovered(false); setPreviewContent(null); }}
           >
-            <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `${vPad}px ${showIndicators ? "45px" : tight ? "12px" : "31px"} ${vPad}px 12px`, position: "relative" }}>
+            <div style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, gap: "2px", padding: `${vPad}px ${showIndicators ? "45px" : "31px"} ${vPad}px 12px`, position: "relative" }}>
               {hasChildren ? (
                 <span onClick={(e) => { e.stopPropagation(); toggleExpand(node.path); }} style={{ width: "16px", flexShrink: 0, marginTop: `-${vPad}px`, marginBottom: `-${vPad}px`, marginRight: "3px", paddingTop: `${vPad}px`, paddingBottom: `${vPad}px`, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                   <svg width="9" height="13" viewBox="0 0 11 16" fill="none" stroke="#888" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}><polyline points="2,2 9,8 2,14"/></svg>
@@ -236,7 +240,7 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                   {label}
                 </span>
               )}
-              {showIndicators && !(tight && indicatorLevel === "green") && (
+              {showIndicators && (
                 <span
                   ref={indicatorButtonRef}
                   onClick={(e) => { e.stopPropagation(); if (indicatorPos) { setIndicatorPos(null); } else if (indicatorButtonRef.current) { const r = indicatorButtonRef.current.getBoundingClientRect(); setIndicatorPos({ bottom: window.innerHeight - r.top + 8, centerX: r.left + r.width / 2 }); } }}
@@ -278,15 +282,13 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
                   )}
                 </span>
               )}
-              {!tight && (
-                <span
-                  ref={menuTriggerRef}
-                  onClick={(e) => { e.stopPropagation(); onSelect(node.path); if (menuPos) { setMenuPos(null); } else if (menuTriggerRef.current) { const r = menuTriggerRef.current.getBoundingClientRect(); setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 }); } }}
-                  style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}
-                >
-                  &#8942;
-                </span>
-              )}
+              <span
+                ref={menuTriggerRef}
+                onClick={(e) => { e.stopPropagation(); onSelect(node.path); if (menuPos) { setMenuPos(null); } else if (menuTriggerRef.current) { const r = menuTriggerRef.current.getBoundingClientRect(); setMenuPos({ top: r.top + r.height / 2, left: r.left + r.width / 2 }); } }}
+                style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "31px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "16px", fontWeight: "bold", color: "#bbb" }}
+              >
+                &#8942;
+              </span>
             </div>
           </div>
 
@@ -372,9 +374,10 @@ export function SortableItem({ node, depth, isLast, ancestors, selectedPath, tit
             depth={depth + 1}
             isLast={cidx === (node.children ?? []).length - 1}
             ancestors={[...ancestors, !isLast]}
-            selectedPath={selectedPath}
+            selectedPaths={selectedPaths}
             titleMode={titleMode}
             onSelect={onSelect}
+            onRangeSelect={onRangeSelect}
             onOpen={onOpen}
             onDelete={onDelete}
             onRename={onRename}

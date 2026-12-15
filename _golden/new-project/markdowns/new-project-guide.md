@@ -15,6 +15,8 @@ Welcome to your new PiTH project. A quick tour of what you can do.
 ## Organize
 
 - Drag an item to reorder; drop it onto the right half of another item to nest
+- Click an item, then Shift+click a sibling to select both and everything between; drag or use the arrow keys to move them together
+- Drag an item onto the **Unlinked** pane to take it out of the hierarchy
 - **⋮ → YAML → View YAML** to see `tree.yaml` (read-only)
 - **⋮ → Flatten hierarchy** / **Restore hierarchy** — undo a flatten
 - **⋮ → File → Archived files…** — restore files you deleted

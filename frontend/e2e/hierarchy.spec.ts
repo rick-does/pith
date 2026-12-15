@@ -87,6 +87,101 @@ test("dragging an Unlinked chip onto the right half of a tree chip nests it", as
   await expect.poll(async () => (await getCollection(request, project))[0].children.map(c => c.path)).toEqual(["../u.md"]);
 });
 
+const FIVE = {
+  files: { "a.md": "# Alpha\n", "b.md": "# Beta\n", "c.md": "# Gamma\n", "d.md": "# Delta\n", "e.md": "# Epsilon\n" },
+  tree: ["a.md", "b.md", "c.md", "d.md", "e.md"],
+};
+
+test("Shift-click selects a run of siblings and the d-pad nests them in order", async ({ page, request }) => {
+  const project = await seedProject(request, FIVE);
+  await openApp(page, project);
+  await selectTreeChip(page, "Beta");
+  await treeChip(page, "Delta").click({ modifiers: ["Shift"] });
+  await page.locator('button[title="Nest"]').click();
+  await expect.poll(async () => {
+    const root = await getCollection(request, project);
+    return root.map(n => [n.path, n.children.map(c => c.path)]);
+  }).toEqual([["../a.md", ["../b.md", "../c.md", "../d.md"]], ["../e.md", []]]);
+});
+
+test("the d-pad moves a selected run up and unnests it", async ({ page, request }) => {
+  const project = await seedProject(request, FIVE);
+  await openApp(page, project);
+  await selectTreeChip(page, "Gamma");
+  await treeChip(page, "Delta").click({ modifiers: ["Shift"] });
+  await page.locator('button[title="Move up"]').click();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path))
+    .toEqual(["../a.md", "../c.md", "../d.md", "../b.md", "../e.md"]);
+  await page.locator('button[title="Nest"]').click();
+  await expect.poll(async () => (await getCollection(request, project))[0].children.map(c => c.path))
+    .toEqual(["../c.md", "../d.md"]);
+  await page.locator('button[title="Unnest"]').click();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path))
+    .toEqual(["../a.md", "../c.md", "../d.md", "../b.md", "../e.md"]);
+});
+
+test("Shift-click on a chip under another parent selects only that chip", async ({ page, request }) => {
+  const project = await seedProject(request, {
+    files: { "a.md": "# Alpha\n", "b.md": "# Beta\n", "c.md": "# Gamma\n" },
+    tree: [{ path: "a.md", children: ["b.md"] }, "c.md"],
+  });
+  await openApp(page, project);
+  await selectTreeChip(page, "Gamma");
+  await treeChip(page, "Beta").click({ modifiers: ["Shift"] });
+  await page.locator('button[title="Unnest"]').click();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path))
+    .toEqual(["../a.md", "../b.md", "../c.md"]);
+});
+
+test("dragging one of several selected tree chips onto the right half of another nests them all", async ({ page, request }) => {
+  const project = await seedProject(request, FIVE);
+  await openApp(page, project);
+  await selectTreeChip(page, "Gamma");
+  await treeChip(page, "Epsilon").click({ modifiers: ["Shift"] });
+  await dragTo(page, treeChip(page, "Delta"), treeChip(page, "Alpha"), 0.8);
+  await expect.poll(async () => {
+    const root = await getCollection(request, project);
+    return root.map(n => [n.path, n.children.map(c => c.path)]);
+  }).toEqual([["../a.md", ["../c.md", "../d.md", "../e.md"]], ["../b.md", []]]);
+});
+
+test("dragging a tree chip with children onto Unlinked unlinks the children too", async ({ page, request }) => {
+  const project = await seedProject(request, {
+    files: { "a.md": "# Alpha\n", "b.md": "# Beta\n", "c.md": "# Gamma\n", "u.md": "# Loose\n" },
+    tree: [{ path: "a.md", children: ["b.md"] }, "c.md"],
+  });
+  await openApp(page, project);
+  await dragTo(page, treeChip(page, "Alpha"), unlinkedChip(page, "Loose"), 0.5);
+  await expect(unlinkedChip(page, "Alpha")).toBeVisible();
+  await expect(unlinkedChip(page, "Beta")).toBeVisible();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path)).toEqual(["../c.md"]);
+});
+
+test("dragging several selected tree chips onto Unlinked unlinks them all", async ({ page, request }) => {
+  const project = await seedProject(request, { ...FIVE, files: { ...FIVE.files, "u.md": "# Loose\n" } });
+  await openApp(page, project);
+  await selectTreeChip(page, "Beta");
+  await treeChip(page, "Delta").click({ modifiers: ["Shift"] });
+  await dragTo(page, treeChip(page, "Gamma"), unlinkedChip(page, "Loose"), 0.5);
+  for (const t of ["Beta", "Gamma", "Delta"]) await expect(unlinkedChip(page, t)).toBeVisible();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path)).toEqual(["../a.md", "../e.md"]);
+});
+
+test("a collapsed chip stays collapsed when the tree changes", async ({ page, request }) => {
+  const project = await seedProject(request, {
+    files: { "a.md": "# Alpha\n", "b.md": "# Beta\n", "c.md": "# Gamma\n", "d.md": "# Delta\n" },
+    tree: [{ path: "a.md", children: ["b.md"] }, "c.md", "d.md"],
+  });
+  await openApp(page, project);
+  await treeChip(page, "Alpha").locator("svg").first().click();
+  await expect(treeChip(page, "Beta")).toHaveCount(0);
+  await selectTreeChip(page, "Delta");
+  await page.locator('button[title="Move up"]').click();
+  await expect.poll(async () => (await getCollection(request, project)).map(n => n.path))
+    .toEqual(["../a.md", "../d.md", "../c.md"]);
+  await expect(treeChip(page, "Beta")).toHaveCount(0);
+});
+
 test("Copy to new sub-page duplicates the file as a child", async ({ page, request }) => {
   const project = await seedProject(request, { files: { "a.md": "# Alpha\n\nOriginal body.\n" }, tree: ["a.md"] });
   await openApp(page, project);

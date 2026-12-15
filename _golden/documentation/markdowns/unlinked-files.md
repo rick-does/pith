@@ -17,12 +17,11 @@ The pane is open by default. Click the chip to collapse it, and again to reopen 
 
 ## Adding files to the hierarchy
 
-You have four ways to move unlinked files into the hierarchy:
+You have three ways to move unlinked files into the hierarchy:
 
 1. **Select** and **Drag** them from the Unlinked pane and drop them onto the hierarchy
 2. **Select** and press the **←** arrow key
-3. **Select** ad click the **←** button between the two panes
-4. Click **⋮** on one file chip and choose **Add to hierarchy**
+3. **Select** and click the **←** button between the two panes
 
 **Note**: Double-clicking an unlinked file opens it in the editor.
 
@@ -40,7 +39,11 @@ The ← key moves all selected files into the hierarchy at once. You can also mu
 
 Hover over the **eye icon** on the Unlinked header to reveal status indicators on all unlinked chips at once, without selecting them.
 
-With [tight chips](hierarchy.md#tight-chips) on, unlinked file chips have no **⋮** button: right-click a chip to open its menu.
+You can also right-click an unlinked file chip to open its menu.
+
+## Moving files back to the Unlinked pane
+
+Drag a file chip from the hierarchy onto the Unlinked pane. Files nested under it come along as a plain list. See [Moving a file to the Unlinked pane](hierarchy.md#moving-a-file-to-the-unlinked-pane).
 
 ## Sorting unlinked files
 
